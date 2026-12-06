@@ -674,6 +674,68 @@ html, body {
   margin-top: 1px;
 }
 
+/* Spacecraft Route Mouseover Tooltip */
+#route-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  max-width: 295px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border-left: 3px solid var(--cyan);
+  background: rgba(6, 11, 21, 0.92);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  z-index: 40;
+}
+
+#route-tooltip.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.rt-tag {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.rt-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.25;
+  margin-bottom: 5px;
+}
+
+.rt-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 5px;
+}
+
+.rt-pill {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: #e2e8f0;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 4px;
+  padding: 1.5px 5px;
+}
+
+.rt-desc {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #c2d0e0;
+}
+
 @media (max-width: 1120px) {
   #phase-card { display: none; }
   #legend-bar { display: none; }

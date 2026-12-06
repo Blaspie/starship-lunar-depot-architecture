@@ -10,6 +10,7 @@
   <div id="canvas-wrap">
     <canvas id="scene-canvas"></canvas>
     <div id="labels-layer"></div>
+    <div id="route-tooltip" class="glass" role="tooltip" aria-hidden="true"></div>
     <div id="transition-veil"></div>
   </div>
 
@@ -26,7 +27,7 @@
       <div class="brand-dot"></div>
       <div>
         <div class="brand-title">STARSHIP CISLUNAR DEPOT</div>
-        <div class="brand-sub">Three-Node Unified Methalox · LEO · EML1 · Lunar Surface</div>
+        <div class="brand-sub">Three-Node Unified Methalox · LEO · EML1 · Lunar South Pole</div>
       </div>
     </div>
 
@@ -83,17 +84,14 @@
       <button id="tog-comms" class="tog-btn active" title="EML1 Optical/RF relay & PNT">
         <span class="tog-dot violet"></span>Comms / PNT
       </button>
-      <button id="tog-blt" class="tog-btn" title="Switch LEO→EML1 CH4 tanker between Direct (3.80 km/s) and BLT (3.45 km/s)">
-        <span class="tog-dot amber"></span>BLT Tanker
-      </button>
       <button id="tog-aero" class="tog-btn active" title="Skip-pass Earth aerocapture (~10.8 km/s) back to LEO Depot B">
         <span class="tog-dot amber"></span>Aerocapture
       </button>
       <button id="tog-labels" class="tog-btn active" title="Shortcut: L">
         <span class="tog-dot"></span>3D Callouts
       </button>
-      <button id="tog-raan" class="tog-btn span-2" title="Show Dual-RAAN LEO depot plane option">
-        <span class="tog-dot"></span>Dual-RAAN LEO Plane
+      <button id="tog-raan" class="tog-btn" title="Show Dual-RAAN LEO depot plane option">
+        <span class="tog-dot"></span>Dual RAAN
       </button>
     </div>
 
@@ -106,7 +104,7 @@
     </div>
 
     <div class="kbd-hint">
-      Drag to orbit · Scroll to zoom · Click nodes to inspect · Keys <b>1–5</b> views · <b>C</b> cutaway · <b>L</b> labels · <b>Space</b> pause
+      Hover routes for telemetry · Click nodes to inspect · Keys <b>1–5</b> views · <b>C</b> cutaway · <b>L</b> labels · <b>Space</b> pause
     </div>
   </aside>
 
@@ -115,7 +113,7 @@
     <button class="dock-btn active" data-view="cislunar"><kbd>1</kbd>Cislunar</button>
     <button class="dock-btn" data-view="leo"><kbd>2</kbd>LEO Dual Depots</button>
     <button class="dock-btn" data-view="eml1"><kbd>3</kbd>EML1 Spin Hub</button>
-    <button class="dock-btn" data-view="surface"><kbd>4</kbd>Lunar Surface</button>
+    <button class="dock-btn" data-view="surface"><kbd>4</kbd>South Pole Base</button>
     <button class="dock-btn" data-view="truescale"><kbd>5</kbd>True Distance</button>
   </nav>
 

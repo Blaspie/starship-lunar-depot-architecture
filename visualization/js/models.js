@@ -886,7 +886,7 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
 export function createHeroSurfaceStage(tex, mats, sunDir) {
   const stage = new THREE.Group();
 
-  // Blue 4K Earth hanging overhead in the stark black lunar sky (Earthrise!)
+  // Blue 4K Earth hovering LOW near the Lunar South Pole crater horizon!
   const skyEarth = new THREE.Mesh(
     new THREE.SphereGeometry(12.2, 64, 48),
     createEarthMaterial(
@@ -898,8 +898,8 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
       sunDir
     )
   );
-  skyEarth.position.set(-42, 52, -148);
-  skyEarth.rotation.set(0.25, -1.9, 0.15);
+  skyEarth.position.set(-46, 23, -148);
+  skyEarth.rotation.set(0.18, -1.9, 0.12);
   stage.add(skyEarth);
   const skyClouds = new THREE.Mesh(
     new THREE.SphereGeometry(12.38, 56, 40),

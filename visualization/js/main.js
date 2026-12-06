@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { PHASES, VIEWS } from './data.js';
+import { PHASES, VIEWS, ROUTE_INFO } from './data.js';
 import {
   loadPlanetTextures,
   createStainlessTextures,
@@ -31,6 +31,7 @@ import {
 // =========================================================================
 const canvas = document.getElementById('scene-canvas');
 const labelsLayer = document.getElementById('labels-layer');
+const routeTooltip = document.getElementById('route-tooltip');
 const veil = document.getElementById('transition-veil');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -268,22 +269,37 @@ function buildCislunarStage(tex, mats) {
   stage.add(eml1Marker);
   clickTargets.push(emArm1, emArm2, emHub, emHit);
 
-  const surfBeacon = new THREE.Mesh(
-    new THREE.TorusGeometry(0.26, 0.045, 8, 20),
+  const surfBeacon = new THREE.Group();
+  const surfRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.28, 0.048, 8, 22),
+    new THREE.MeshBasicMaterial({ color: 0x10b981 })
+  );
+  surfRing.rotation.x = Math.PI / 2;
+  surfRing.userData.clickView = 'surface';
+  const surfDot = new THREE.Mesh(
+    new THREE.SphereGeometry(0.11, 10, 10),
     new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
   );
-  surfBeacon.userData.clickView = 'surface';
+  surfDot.userData.clickView = 'surface';
+  surfBeacon.add(surfRing, surfDot);
   stage.add(surfBeacon);
-  clickTargets.push(surfBeacon);
+  clickTargets.push(surfRing, surfDot);
 
-  // Moving 3D lunar fleet vehicles
-  const shipLeoEml1 = createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.14 });
-  const shipAeroRet = createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.14 });
-  const shipLunarUp = createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.13 });
-  const shipLunarDn = createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.13 });
-  const shipDirect = createStarshipVehicle(mats, { role: 'crew', scale: 0.14 });
-  const shipP2Ch4 = createStarshipVehicle(mats, { role: 'tanker', scale: 0.13 });
+  // Moving 3D lunar fleet vehicles (tagged with routeKey for hover tooltips!)
+  const tagShip = (ship, routeKey) => {
+    ship.traverse((o) => {
+      if (o.isMesh) o.userData.routeKey = routeKey;
+    });
+    return ship;
+  };
+  const shipLeoEml1 = tagShip(createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.14 }), 'ch4_direct');
+  const shipAeroRet = tagShip(createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.14 }), 'aero_return');
+  const shipLunarUp = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.13 }), 'lox_up');
+  const shipLunarDn = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.13 }), 'ch4_down');
+  const shipDirect  = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.14 }), 'direct_mode_a');
+  const shipP2Ch4   = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.13 }), 'p2_ch4_direct');
   stage.add(shipLeoEml1, shipAeroRet, shipLunarUp, shipLunarDn, shipDirect, shipP2Ch4);
+  const fleetShips = [shipLeoEml1, shipAeroRet, shipLunarUp, shipLunarDn, shipDirect, shipP2Ch4];
 
   // Phase 4 mass-driver stream canisters
   const mdStream = [];
@@ -310,12 +326,34 @@ function buildCislunarStage(tex, mats) {
   stage.add(eml1Glow);
 
   let geomState = {};
+  let hoverHitTargets = [];
+  const routeVisualMats = new Map();
+  let hoveredRouteKey = null;
 
-  function addTube(parent, curve, radius, colorHex, speed = 0.25, repeats = 3.0, baseAlpha = 0.24, segs = 96) {
+  const hitMat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+    colorWrite: false,
+  });
+
+  function addTube(parent, curve, radius, colorHex, speed = 0.25, repeats = 3.0, baseAlpha = 0.24, segs = 96, routeKey = null) {
     const mat = createFlowArcMaterial(colorHex, speed, repeats, baseAlpha);
+    mat.userData.defaultAlpha = baseAlpha;
     flowMats.push(mat);
     const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segs, radius, 8, false), mat);
     parent.add(mesh);
+    if (routeKey) {
+      // Wide invisible hit tube so hovering a route feels effortless without stealing adjacent arcs
+      const hitMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, Math.min(segs, 64), Math.max(radius * 3.8, 0.36), 6, false),
+        hitMat
+      );
+      hitMesh.userData.routeKey = routeKey;
+      mesh.add(hitMesh);
+      hoverHitTargets.push(hitMesh);
+      routeVisualMats.set(routeKey, mat);
+    }
     return mesh;
   }
 
@@ -324,10 +362,13 @@ function buildCislunarStage(tex, mats) {
       const ch = dynamicGroup.children.pop();
       ch.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
-        if (o.material && o.material.dispose) o.material.dispose();
+        if (o.material && o.material !== hitMat && o.material.dispose) o.material.dispose();
       });
     }
     flowMats.length = 0;
+    hoverHitTargets = [];
+    routeVisualMats.clear();
+    hoveredRouteKey = null;
 
     // Exact 84.9% EML1 fraction (326,400 / 384,400 km)
     const eX = isTrueScale ? -60.0 : -22.5;
@@ -355,10 +396,11 @@ function buildCislunarStage(tex, mats) {
     eml1Marker.scale.setScalar(isTrueScale ? 1.35 : 1.05);
     eml1Glow.position.set(eml1X, 0, 0);
 
-    const surfPos = new THREE.Vector3(mX - mR * 0.92, -mR * 0.4, 0.15);
+    // Lunar South Pole sunlit rim (~89°S on nearside edge for continuous EML1 line of sight)
+    const surfPos = new THREE.Vector3(mX - mR * 0.14, -mR * 1.0, 0.08);
     surfBeacon.position.copy(surfPos);
-    surfBeacon.lookAt(eX, 0, 0);
-    surfBeacon.scale.setScalar(isTrueScale ? 1.1 : 1.0);
+    surfBeacon.rotation.set(0, 0, -0.12);
+    surfBeacon.scale.setScalar(isTrueScale ? 1.15 : 1.0);
 
     // Subtle Earth-Moon axis hairline
     dynamicGroup.add(
@@ -403,7 +445,7 @@ function buildCislunarStage(tex, mats) {
     leoRingGroup.add(leoRingB);
     dynamicGroup.add(leoRingGroup);
 
-    // EML1 3D Halo orbit loop
+    // EML1 3D Halo orbit loop (with hover hit tube!)
     const haloGroup = new THREE.Group();
     const hPts = [];
     const hRx = isTrueScale ? 1.8 : 1.5;
@@ -413,12 +455,15 @@ function buildCislunarStage(tex, mats) {
       const a = (i / 80) * Math.PI * 2;
       hPts.push(new THREE.Vector3(eml1X + Math.cos(a) * hRx * 0.5, Math.sin(a) * hRy, Math.cos(a) * hRz));
     }
-    haloGroup.add(
-      new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(hPts),
-        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.5 })
-      )
+    const haloLineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.5 });
+    haloGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(hPts), haloLineMat));
+    const haloHit = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hPts, true), 48, 0.45, 6, true),
+      hitMat
     );
+    haloHit.userData.routeKey = 'eml1_halo';
+    haloGroup.add(haloHit);
+    hoverHitTargets.push(haloHit);
     dynamicGroup.add(haloGroup);
 
     // ---- FLOW ARCS GROUP ----
@@ -427,84 +472,82 @@ function buildCislunarStage(tex, mats) {
 
     const leoDepPt = new THREE.Vector3(eX + leoR * 0.9, leoR * 0.32, leoR * 0.28);
     const eml1Pt = new THREE.Vector3(eml1X, 0, 0);
+    const gapEM = mX - eml1X;
 
-    // 1. LEO Depot B -> EML1 LCH4 (Direct 4–5 d, 3.80 km/s)
+    // 1. LEO Depot B -> EML1 LCH4 (Direct 4–5 d, ~3.80 km/s)
     const curveCh4Direct = new THREE.CatmullRomCurve3([
       leoDepPt.clone(),
       new THREE.Vector3(eX + span * 0.35, span * 0.11, span * 0.14),
       new THREE.Vector3(eX + span * 0.65, span * 0.07, span * 0.09),
       eml1Pt.clone(),
     ]);
-    const arcCh4Direct = addTube(flowsGroup, curveCh4Direct, tubeR * 1.05, 0xf59e0b, 0.24, 3.0, 0.3);
-
-    // 1b. LEO Depot B -> EML1 LCH4 (Low-Energy BLT 90–110 d, 3.45 km/s)
-    const curveCh4BLT = new THREE.CatmullRomCurve3([
-      leoDepPt.clone(),
-      new THREE.Vector3(eX + span * 0.18, span * 0.24, span * 0.38),
-      new THREE.Vector3(eX + span * 0.62, span * 0.3, span * 0.44),
-      new THREE.Vector3(eX + span * 0.94, span * 0.12, span * 0.22),
-      eml1Pt.clone(),
-    ]);
-    const arcCh4BLT = addTube(flowsGroup, curveCh4BLT, tubeR * 1.05, 0xfbbf24, 0.14, 4.0, 0.28, 128);
+    const arcCh4Direct = addTube(flowsGroup, curveCh4Direct, tubeR * 1.08, 0xf59e0b, 0.24, 3.0, 0.32, 96, 'ch4_direct');
 
     // 2. EML1 -> Earth Skip-Pass Aerocapture return (~10.8 km/s)
     const aeroPerigee = new THREE.Vector3(eX - eR * 1.05, -eR * 0.18, -eR * 0.12);
     const curveAeroRet = new THREE.CatmullRomCurve3([
       eml1Pt.clone(),
-      new THREE.Vector3(eX + span * 0.46, -span * 0.08, -span * 0.17),
+      new THREE.Vector3(eX + span * 0.46, -span * 0.06, -span * 0.18),
       new THREE.Vector3(eX + span * 0.08, -eR * 0.65, -eR * 1.35),
       aeroPerigee.clone(),
       new THREE.Vector3(eX + eR * 0.45, eR * 0.18, leoR * 1.02),
       leoDepPt.clone(),
     ]);
-    const arcAeroRet = addTube(flowsGroup, curveAeroRet, tubeR * 0.85, 0xfb923c, 0.22, 2.0, 0.22, 128);
+    const arcAeroRet = addTube(flowsGroup, curveAeroRet, tubeR * 0.88, 0xfb923c, 0.22, 2.0, 0.24, 128, 'aero_return');
 
-    // 3. Surface -> EML1 LOX Export Shuttle (Cyan UP)
+    // 3. Lunar South Pole -> EML1 LOX Export Shuttle (Cyan UP, arcs cleanly clear of southern limb!)
     const curveLoxUp = new THREE.CatmullRomCurve3([
       surfPos.clone(),
-      new THREE.Vector3(eml1X + (mX - eml1X) * 0.52, span * 0.065, -span * 0.055),
+      new THREE.Vector3(mX - mR * 1.15, -mR * 1.42, -gapEM * 0.22),
+      new THREE.Vector3(eml1X + gapEM * 0.38, -mR * 0.55, -gapEM * 0.24),
       eml1Pt.clone(),
     ]);
-    const arcLoxUp = addTube(flowsGroup, curveLoxUp, tubeR * 1.25, 0x38bdf8, 0.42, 2.0, 0.38, 64);
+    const arcLoxUp = addTube(flowsGroup, curveLoxUp, tubeR * 1.25, 0x38bdf8, 0.42, 2.0, 0.38, 64, 'lox_up');
 
-    // 4. EML1 -> Surface LCH4 Replenishment (Amber DOWN, −45% Earth launches)
+    // 4. EML1 -> Lunar South Pole LCH4 Replenishment (Amber DOWN, −45% Earth launches)
     const curveCh4Dn = new THREE.CatmullRomCurve3([
       eml1Pt.clone(),
-      new THREE.Vector3(eml1X + (mX - eml1X) * 0.48, -span * 0.075, span * 0.055),
+      new THREE.Vector3(eml1X + gapEM * 0.35, -mR * 0.95, gapEM * 0.26),
+      new THREE.Vector3(mX - mR * 0.95, -mR * 1.65, gapEM * 0.18),
       surfPos.clone(),
     ]);
-    const arcCh4Dn = addTube(flowsGroup, curveCh4Dn, tubeR * 1.1, 0xf59e0b, 0.38, 2.0, 0.34, 64);
+    const arcCh4Dn = addTube(flowsGroup, curveCh4Dn, tubeR * 1.1, 0xf59e0b, 0.38, 2.0, 0.34, 64, 'ch4_down');
 
-    // 5. Mode A: Direct LEO -> Lunar Surface Heavy Cargo (6.00 km/s)
+    // 5. Mode A: Direct LEO -> Lunar South Pole Heavy Cargo (~6.00 km/s)
     const curveDirect = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(eX + leoR * 0.8, -leoR * 0.4, -leoR * 0.4),
-      new THREE.Vector3(eX + span * 0.42, -span * 0.14, -span * 0.22),
-      new THREE.Vector3(eX + span * 0.82, -span * 0.1, -span * 0.14),
+      new THREE.Vector3(eX + leoR * 0.8, -leoR * 0.45, -leoR * 0.35),
+      new THREE.Vector3(eX + span * 0.44, -span * 0.17, -span * 0.14),
+      new THREE.Vector3(eX + span * 0.82, -span * 0.16, -span * 0.06),
+      new THREE.Vector3(mX - mR * 1.25, -mR * 1.65, 0.04),
       surfPos.clone(),
     ]);
-    const arcDirect = addTube(flowsGroup, curveDirect, tubeR * 0.9, 0x7dd3fc, 0.2, 3.0, 0.22);
+    const arcDirect = addTube(flowsGroup, curveDirect, tubeR * 0.92, 0x7dd3fc, 0.2, 3.0, 0.24, 96, 'direct_mode_a');
 
-    // 6. Phase 2 temporary direct LEO -> Surface LCH4 tanker (9.1 t/t)
+    // 6. Phase 2 temporary direct LEO -> Lunar South Pole LCH4 tanker (~9.1 t/t)
     const curveP2Ch4 = new THREE.CatmullRomCurve3([
       leoDepPt.clone(),
-      new THREE.Vector3(eX + span * 0.48, span * 0.16, span * 0.16),
+      new THREE.Vector3(eX + span * 0.48, -span * 0.04, span * 0.22),
+      new THREE.Vector3(mX - mR * 1.6, -mR * 1.6, span * 0.08),
       surfPos.clone(),
     ]);
-    const arcP2Ch4 = addTube(flowsGroup, curveP2Ch4, tubeR * 0.95, 0xf59e0b, 0.22, 3.0, 0.28);
+    const arcP2Ch4 = addTube(flowsGroup, curveP2Ch4, tubeR * 0.98, 0xf59e0b, 0.22, 3.0, 0.3, 96, 'p2_ch4_direct');
 
-    // 7. Phase 4 Mass-Driver Ballistic LOX Trajectory (Surface -> EML1)
+    // 7. Phase 4 Mass-Driver Ballistic LOX Trajectory (South Pole -> EML1)
     const curveMD = new THREE.CatmullRomCurve3([
       surfPos.clone(),
-      new THREE.Vector3(eml1X + (mX - eml1X) * 0.5, span * 0.012, 0),
+      new THREE.Vector3(mX - mR * 0.85, -mR * 1.18, 0.02),
+      new THREE.Vector3(eml1X + gapEM * 0.45, -mR * 0.58, 0),
       eml1Pt.clone(),
     ]);
-    const arcMD = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints(curveMD.getPoints(48)),
-      new THREE.LineBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.58 })
-    );
+    const mdMat = new THREE.LineBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.65 });
+    const arcMD = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curveMD.getPoints(48)), mdMat);
+    const mdHit = new THREE.Mesh(new THREE.TubeGeometry(curveMD, 36, 0.55, 6, false), hitMat);
+    mdHit.userData.routeKey = 'mass_driver';
+    arcMD.add(mdHit);
+    hoverHitTargets.push(mdHit);
     flowsGroup.add(arcMD);
 
-    // 8. EML1 Optical/RF Comms & Lunar PNT Beams
+    // 8. EML1 Optical/RF Comms & Lunar PNT Beams (continuous line of sight to South Pole rim!)
     const commsGroup = new THREE.Group();
     const makeLine = (a, b, col, op) =>
       new THREE.Line(
@@ -512,23 +555,33 @@ function buildCislunarStage(tex, mats) {
         new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op })
       );
     commsGroup.add(makeLine(eml1Pt, new THREE.Vector3(eX, 0, 0), 0xa78bfa, 0.36));
-    commsGroup.add(makeLine(eml1Pt, surfPos, 0xa78bfa, 0.45));
-    commsGroup.add(makeLine(eml1Pt, new THREE.Vector3(mX - mR * 0.9, mR * 0.45, 0), 0x818cf8, 0.24));
+    commsGroup.add(makeLine(eml1Pt, surfPos, 0xa78bfa, 0.48));
+    commsGroup.add(makeLine(eml1Pt, new THREE.Vector3(mX - mR * 0.9, mR * 0.42, 0), 0x818cf8, 0.22));
     dynamicGroup.add(commsGroup);
 
     const labels = [
       { pos: new THREE.Vector3(eX, eR + 2.2, 0), text: 'Dual LEO Depots', sub: '2× 2,300 t · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo' },
-      { pos: new THREE.Vector3(eml1X, hRy + 1.2, 0), text: 'EML1 Spin-Settled Depot', sub: '~58,000 km lunar alt. · Click to inspect', color: '#38bdf8', clickView: 'eml1', phaseMin: 3 },
-      { pos: new THREE.Vector3(mX, mR + 2.1, 0), text: 'Lunar Surface Depot', sub: 'Regolith-shielded · Click to inspect', color: '#10b981', clickView: 'surface', phaseMin: 2 },
+      { pos: new THREE.Vector3(eml1X, hRy + 1.3, 0), text: 'EML1 Spin-Settled Depot', sub: '~58,000 km lunar alt. · Click to inspect', color: '#38bdf8', clickView: 'eml1', phaseMin: 3 },
+      { pos: new THREE.Vector3(mX, -mR - 3.9, 0), text: 'Lunar South Pole Depot', sub: '~89°S sunlit rim · Click to inspect', color: '#10b981', clickView: 'surface', phaseMin: 2 },
     ];
 
     geomState = {
       eX, mX, eR, mR, eml1X, leoR, isTrueScale,
-      leoRingGroup, leoRingB, haloGroup, flowsGroup, commsGroup,
-      arcCh4Direct, arcCh4BLT, arcAeroRet, arcLoxUp, arcCh4Dn, arcDirect, arcP2Ch4, arcMD,
-      curveCh4Direct, curveCh4BLT, curveAeroRet, curveLoxUp, curveCh4Dn, curveDirect, curveP2Ch4, curveMD,
+      leoRingGroup, leoRingB, haloGroup, haloLineMat, flowsGroup, commsGroup,
+      arcCh4Direct, arcAeroRet, arcLoxUp, arcCh4Dn, arcDirect, arcP2Ch4, arcMD, mdMat,
+      curveCh4Direct, curveAeroRet, curveLoxUp, curveCh4Dn, curveDirect, curveP2Ch4, curveMD,
       labels,
     };
+  }
+
+  function setHoveredRoute(key) {
+    if (hoveredRouteKey === key) return;
+    hoveredRouteKey = key;
+    for (const [k, mat] of routeVisualMats.entries()) {
+      mat.uniforms.uBaseAlpha.value = k === key ? Math.min(0.85, mat.userData.defaultAlpha + 0.46) : mat.userData.defaultAlpha;
+    }
+    if (geomState.haloLineMat) geomState.haloLineMat.opacity = key === 'eml1_halo' ? 0.95 : 0.5;
+    if (geomState.mdMat) geomState.mdMat.opacity = key === 'mass_driver' ? 1.0 : 0.65;
   }
 
   rebuildGeometry(false);
@@ -547,6 +600,9 @@ function buildCislunarStage(tex, mats) {
 
   stage.userData = {
     clickTargets,
+    getHoverTargets: () => hoverHitTargets,
+    fleetShips,
+    setHoveredRoute,
     rebuildGeometry,
     getLabels: () => geomState.labels || [],
     syncVisibility: (st) => {
@@ -564,8 +620,7 @@ function buildCislunarStage(tex, mats) {
 
       geomState.arcP2Ch4.visible = p === 2;
       geomState.arcDirect.visible = p >= 2;
-      geomState.arcCh4Direct.visible = p >= 3 && !st.useBLT;
-      geomState.arcCh4BLT.visible = p >= 3 && st.useBLT;
+      geomState.arcCh4Direct.visible = p >= 3;
       geomState.arcAeroRet.visible = p >= 3 && st.useAero;
       geomState.arcLoxUp.visible = p >= 3;
       geomState.arcCh4Dn.visible = p >= 3;
@@ -582,7 +637,6 @@ function buildCislunarStage(tex, mats) {
     update: (dt, t, st) => {
       earthMesh.rotation.y += dt * 0.065;
       earthClouds.rotation.y += dt * 0.082;
-      // Keep projected cloud shadow softly drifting in sync with the differential cloud speed
       earthMat.uniforms.uCloudOffset.value = wrap01((earthClouds.rotation.y - earthMesh.rotation.y) / (Math.PI * 2));
 
       leoPivot.rotation.order = 'YXZ';
@@ -594,8 +648,7 @@ function buildCislunarStage(tex, mats) {
       flowMats.forEach((m) => (m.uniforms.uTime.value = t));
 
       if (shipLeoEml1.visible) {
-        const c = st.useBLT ? geomState.curveCh4BLT : geomState.curveCh4Direct;
-        placeOnCurve(shipLeoEml1, c, t * (st.useBLT ? 0.065 : 0.11));
+        placeOnCurve(shipLeoEml1, geomState.curveCh4Direct, t * 0.11);
       }
       if (shipAeroRet.visible) {
         const u = wrap01(t * 0.11 + 0.5);
@@ -662,7 +715,6 @@ async function bootstrap() {
     cutaway: false,
     showFlows: true,
     showComms: true,
-    useBLT: false,
     useAero: true,
     showLabels: true,
     showDualRaan: false,
@@ -744,14 +796,16 @@ async function bootstrap() {
         stages.cislunar.userData.rebuildGeometry(nextTrue);
       }
       if (def.stage === 'surface') {
-        sunLight.position.set(55, 22, 34);
-        sunLight.intensity = 3.4;
-        earthFillLight.intensity = 0.22;
+        // Low-angle grazing sunlight (~11° elevation) authentic to the Lunar South Pole!
+        sunLight.position.set(78, 15, 28);
+        sunLight.intensity = 3.6;
+        earthFillLight.intensity = 0.2;
       } else {
         sunLight.position.copy(sunDir).multiplyScalar(140);
         sunLight.intensity = 3.0;
         earthFillLight.intensity = 0.48;
       }
+      hideRouteTooltip();
       syncAll();
       setCamera(viewId, prevStage !== def.stage || prevTrue !== nextTrue);
     };
@@ -901,7 +955,6 @@ async function bootstrap() {
     document.getElementById('tog-cutaway').classList.toggle('active', state.cutaway);
     document.getElementById('tog-flows').classList.toggle('active', state.showFlows);
     document.getElementById('tog-comms').classList.toggle('active', state.showComms);
-    document.getElementById('tog-blt').classList.toggle('active', state.useBLT);
     document.getElementById('tog-aero').classList.toggle('active', state.useAero);
     document.getElementById('tog-labels').classList.toggle('active', state.showLabels);
     document.getElementById('tog-raan').classList.toggle('active', state.showDualRaan);
@@ -929,7 +982,6 @@ async function bootstrap() {
   bindToggle('tog-cutaway', 'cutaway');
   bindToggle('tog-flows', 'showFlows');
   bindToggle('tog-comms', 'showComms');
-  bindToggle('tog-blt', 'useBLT');
   bindToggle('tog-aero', 'useAero');
   bindToggle('tog-labels', 'showLabels');
   bindToggle('tog-raan', 'showDualRaan');
@@ -966,27 +1018,119 @@ async function bootstrap() {
     else if (k === ' ') { e.preventDefault(); state.playing = !state.playing; updateHUD(); }
   });
 
-  // 3D Click picking on Cislunar overview nodes
+  // Helper to check full ancestor visibility before matching a raycast hit
+  function isEffectivelyVisible(obj) {
+    let cur = obj;
+    while (cur) {
+      if (!cur.visible) return false;
+      cur = cur.parent;
+    }
+    return true;
+  }
+
+  let activeTooltipKey = null;
+  function showRouteTooltip(key, clientX, clientY) {
+    const info = ROUTE_INFO[key];
+    if (!info) { hideRouteTooltip(); return; }
+    if (activeTooltipKey !== key) {
+      activeTooltipKey = key;
+      routeTooltip.style.borderLeftColor = info.color;
+      routeTooltip.innerHTML =
+        `<div class="rt-tag" style="color:${info.color}">${info.tag}</div>` +
+        `<div class="rt-title">${info.title}</div>` +
+        `<div class="rt-pills">${info.pills.map((p) => `<span class="rt-pill">${p}</span>`).join('')}</div>` +
+        `<div class="rt-desc">${info.desc}</div>`;
+    }
+    routeTooltip.classList.add('visible');
+    routeTooltip.setAttribute('aria-hidden', 'false');
+    const tw = routeTooltip.offsetWidth || 280;
+    const th = routeTooltip.offsetHeight || 110;
+    const pad = 16;
+    const rightLimit = window.innerWidth - getInspectorReservePx() - pad;
+    let x = clientX + 16;
+    let y = clientY + 16;
+    if (x + tw > rightLimit) x = Math.max(pad, clientX - tw - 16);
+    if (y + th > window.innerHeight - 68) y = Math.max(68, clientY - th - 16);
+    routeTooltip.style.left = `${x}px`;
+    routeTooltip.style.top = `${y}px`;
+  }
+
+  function hideRouteTooltip() {
+    activeTooltipKey = null;
+    routeTooltip.classList.remove('visible');
+    routeTooltip.setAttribute('aria-hidden', 'true');
+    stages.cislunar.userData.setHoveredRoute(null);
+  }
+
+  // 3D Click picking + Route / Spacecraft hover tooltips on Cislunar overview
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let downXY = [0, 0];
-  canvas.addEventListener('pointerdown', (e) => { downXY = [e.clientX, e.clientY]; });
+  let isDragging = false;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    downXY = [e.clientX, e.clientY];
+    isDragging = true;
+    hideRouteTooltip();
+  });
+  canvas.addEventListener('pointerleave', () => {
+    isDragging = false;
+    hideRouteTooltip();
+  });
   canvas.addEventListener('pointermove', (e) => {
-    if (state.activeStage !== 'cislunar') { canvas.style.cursor = 'grab'; return; }
+    if (state.activeStage !== 'cislunar' || isDragging) {
+      if (isDragging) canvas.style.cursor = 'grabbing';
+      else canvas.style.cursor = 'grab';
+      hideRouteTooltip();
+      return;
+    }
     pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
     pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObjects(stages.cislunar.userData.clickTargets, false);
-    canvas.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
+
+    const nodeHits = raycaster.intersectObjects(stages.cislunar.userData.clickTargets, false)
+      .filter((h) => isEffectivelyVisible(h.object));
+    if (nodeHits.length > 0) {
+      canvas.style.cursor = 'pointer';
+      hideRouteTooltip();
+      return;
+    }
+
+    // Check moving spacecraft first, then invisible wide trajectory hit-tubes
+    const shipHits = raycaster.intersectObjects(stages.cislunar.userData.fleetShips, true)
+      .filter((h) => h.object.userData.routeKey && isEffectivelyVisible(h.object));
+    if (shipHits.length > 0) {
+      const rk = shipHits[0].object.userData.routeKey;
+      canvas.style.cursor = 'help';
+      stages.cislunar.userData.setHoveredRoute(rk);
+      showRouteTooltip(rk, e.clientX, e.clientY);
+      return;
+    }
+
+    const routeHits = raycaster.intersectObjects(stages.cislunar.userData.getHoverTargets(), false)
+      .filter((h) => h.object.userData.routeKey && isEffectivelyVisible(h.object));
+    if (routeHits.length > 0) {
+      const rk = routeHits[0].object.userData.routeKey;
+      canvas.style.cursor = 'help';
+      stages.cislunar.userData.setHoveredRoute(rk);
+      showRouteTooltip(rk, e.clientX, e.clientY);
+      return;
+    }
+
+    canvas.style.cursor = 'grab';
+    hideRouteTooltip();
   });
   canvas.addEventListener('pointerup', (e) => {
+    isDragging = false;
     if (state.activeStage !== 'cislunar') return;
     if (Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 5) return;
     pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
     pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObjects(stages.cislunar.userData.clickTargets, false);
+    const hits = raycaster.intersectObjects(stages.cislunar.userData.clickTargets, false)
+      .filter((h) => isEffectivelyVisible(h.object));
     if (hits.length > 0 && hits[0].object.userData.clickView) {
+      hideRouteTooltip();
       switchView(hits[0].object.userData.clickView);
     }
   });

@@ -56,6 +56,65 @@ export const PHASES = {
   },
 };
 
+export const ROUTE_INFO = {
+  ch4_direct: {
+    tag: 'METHANE SUPPLY · OUTBOUND',
+    title: 'LEO Depot B → EML1 (LCH4 Tanker)',
+    color: '#f59e0b',
+    pills: ['Δv ~3.80 km/s', '4–5 days', '330–455 t net LCH4'],
+    desc: 'Direct fast transfer carrying Earth-supplied liquid methane (22% of methalox mass) from LEO Depot B to EML1. Uses stretched-volume tankage to handle LCH4’s lower density (423 kg/m³ vs. 1,141 kg/m³ LOX).',
+  },
+  aero_return: {
+    tag: 'TANKER RETURN · AEROCAPTURE',
+    title: 'EML1 → LEO Depot B (Skip-Pass Return)',
+    color: '#fb923c',
+    pills: ['TEI ~0.68 km/s', '~10.8 km/s entry', '~48 t EML1 prop'],
+    desc: 'Empty methane tanker refuels ~38 t lunar LOX + ~11 t LCH4 at EML1, drops to Earth perigee, and executes a single skip-pass aerocapture directly back into LEO Depot B—avoiding a full Super Heavy relaunch.',
+  },
+  lox_up: {
+    tag: 'LUNAR LOX EXPORT · ASCENT',
+    title: 'South Pole → EML1 (LOX Export Shuttle)',
+    color: '#38bdf8',
+    pills: ['Δv ~2.55 km/s', '600–900 t LOX up', '410–665 t net'],
+    desc: 'Tile-less, flap-less Lunar-Only Shuttle (~80–95 t dry) lifts locally manufactured ISRU liquid oxygen (78% of methalox mass) from the Lunar South Pole base up to the EML1 depot.',
+  },
+  ch4_down: {
+    tag: 'SURFACE FUELING · DESCENT',
+    title: 'EML1 → South Pole (LCH4 Replenishment)',
+    color: '#f59e0b',
+    pills: ['Δv ~2.55 km/s', '4.7–5.3 t LEO/t', '−45% launches'],
+    desc: 'Returning Lunar-Only Shuttle carries Earth-supplied LCH4 down to the South Pole depot using exported lunar LOX as descent oxidizer—cutting Earth launches by ~45% vs. direct surface delivery (~9.1 t/t).',
+  },
+  direct_mode_a: {
+    tag: 'MODE A · DIRECT HEAVY CARGO',
+    title: 'LEO Depot A → Lunar South Pole',
+    color: '#7dd3fc',
+    pills: ['Δv ~6.00 km/s', '3–4 days', '100–200 t cargo'],
+    desc: 'Outbound Starship fuels once at LEO Depot A (~880–1,280 t LEO prop, fits inside a single 1,500 t tank) and lands directly at the South Pole depot, where it loads ~179 t methalox for direct Earth return (~2.80 km/s).',
+  },
+  p2_ch4_direct: {
+    tag: 'PHASE 2 ONLY · INTERIM SUPPLY',
+    title: 'LEO → South Pole (Direct LCH4 Tanker)',
+    color: '#f59e0b',
+    pills: ['Δv ~6.00 km/s', '~9.1 t LEO/t', '~165 t net LCH4'],
+    desc: 'Temporary pre-EML1 bulk methane delivery directly from LEO to the South Pole buffer. Replaced in Phase 3 by EML1 shuttle routing to save ~45% in Earth tanker launches.',
+  },
+  mass_driver: {
+    tag: 'PHASE 4 · FAR-TERM UPGRADE',
+    title: 'South Pole → EML1 (Mass Driver LOX)',
+    color: '#bae6fd',
+    pills: ['v ~2.35 km/s', '~1.5 kWh/kg', '0 t CH4 burned'],
+    desc: '2.8–5.6 km surface electromagnetic accelerator (50–100 g) fires passive uncrewed LOX canisters straight to the EML1 catcher—lifting net EML1 orbital leverage from ~1.6–1.9× to the full ~4.5×.',
+  },
+  eml1_halo: {
+    tag: 'ORBITAL NODE · LAGRANGE HUB',
+    title: 'EML1 Halo / Lissajous Orbit',
+    color: '#38bdf8',
+    pills: ['~58,000 km alt.', '10–30 m/s/yr SK', '<0.1% sky view'],
+    desc: 'Maintains continuous unobstructed line of sight to both Earth and the Lunar South Pole ridge, outside Earth’s Van Allen belts, with anytime low-penalty polar access.',
+  },
+};
+
 export const VIEWS = {
   cislunar: {
     id: 'cislunar',
@@ -64,22 +123,22 @@ export const VIEWS = {
     key: '1',
     badge: 'SYSTEM VIEW · SCHEMATIC SCALE',
     title: 'Three-Node Unified Methalox Network',
-    subtitle: 'LEO (350–420 km) · EML1 (~58,000 km lunar alt.) · Lunar Surface',
+    subtitle: 'LEO (350–420 km) · EML1 (~58,000 km lunar alt.) · Lunar South Pole',
     description:
-      'Co-locates Normal-Boiling-Point (NBP) liquid oxygen (~90.2 K) and liquid methane (~111 K) at every refueling node so no vehicle must cross a gravity well to pair propellants. Click any depot node to fly into a detailed 3D inspection.',
+      'Co-locates Normal-Boiling-Point (NBP) liquid oxygen (~90.2 K) and liquid methane (~111 K) at every refueling node so no vehicle must cross a gravity well to pair propellants. Hover any trajectory arc for telemetry, or click a depot node to inspect.',
     marsNote: 'Note: Mars missions start directly from the LEO depot.',
     specs: [
       { k: 'O/F Mass Ratio', v: '3.55 : 1 (78% LOX / 22% LCH4)' },
       { k: 'Storage Standard', v: 'NBP ~90.2 K LOX / ~111 K LCH4' },
-      { k: 'LEO → Surface Direct', v: '~6.00 km/s (880–1,280 t prop)' },
-      { k: 'LEO ↔ EML1 LCH4', v: '3.45–3.80 km/s (BLT / Direct)' },
-      { k: 'Surface ↔ EML1', v: '~2.55 km/s each way' },
-      { k: 'ISRU LOX Method', v: 'Open Trade (Latitude-Agnostic)' },
+      { k: 'LEO → South Pole', v: '~6.00 km/s (880–1,280 t prop)' },
+      { k: 'LEO → EML1 LCH4', v: '~3.80 km/s (Direct · 4–5 d)' },
+      { k: 'South Pole ↔ EML1', v: '~2.55 km/s each way' },
+      { k: 'ISRU LOX Method', v: 'Open Trade (Regolith / Ice)' },
     ],
     highlights: [
-      { color: 'cyan', text: 'Lunar LOX exported UP from Surface → EML1 (78% of methalox mass).' },
-      { color: 'amber', text: 'Earth LCH4 routed LEO Depot B → EML1 → Surface (−45% launches vs. direct).' },
-      { color: 'violet', text: 'EML1 hosts optical/RF comm relay & lunar PNT beacon with continuous Earth/Moon sightlines.' },
+      { color: 'cyan', text: 'Lunar LOX exported UP from the South Pole → EML1 (78% of methalox mass).' },
+      { color: 'amber', text: 'Earth LCH4 routed LEO Depot B → EML1 → South Pole (−45% launches vs. direct).' },
+      { color: 'violet', text: 'EML1 hosts optical/RF comm relay & lunar PNT beacon with continuous polar sightlines.' },
     ],
   },
   leo: {
@@ -134,24 +193,24 @@ export const VIEWS = {
   surface: {
     id: 'surface',
     stage: 'surface',
-    label: 'Lunar Surface',
+    label: 'Lunar South Pole',
     key: '4',
-    badge: 'NODE 3 · BASE-ADJACENT · LATITUDE OPEN',
-    title: 'Regolith-Shielded Surface Depot',
+    badge: 'NODE 3 · LUNAR SOUTH POLE · SUNLIT RIDGE',
+    title: 'South Pole Surface Methalox Depot',
     subtitle: 'Local ISRU LOX (78%) + EML1-Routed LCH4 Buffer (22%)',
     description:
-      'Unified NBP methalox tanks tucked under ~0.5–1.0 m of lunar regolith overburden to damp the 100 K ↔ 390 K diurnal swing while shielding against micrometeoroids, cosmic radiation, and supersonic Raptor plume ejecta. Separated from sintered hex-tile landing pads by raised blast berms.',
+      'Sited on an illuminated rim at the Lunar South Pole (low-angle grazing sunlight, Earth hovering near the horizon). Unified NBP methalox tanks sit under ~0.5–1.0 m of regolith overburden for thermal damping and shielding against MMOD, radiation, and supersonic Raptor plume ejecta.',
     specs: [
+      { k: 'Site Location', v: 'Lunar South Pole (~89°S rim)' },
       { k: 'Surface Mass Leverage', v: '~4.5× (~78% Earth mass saved)' },
       { k: 'Thermal Overburden', v: '0.5–1.0 m regolith shielding' },
       { k: 'ISRU O2 Production', v: 'Open Trade (Regolith / Ice)' },
       { k: 'Lunar-Night Backup', v: '100 kWe = 23 t methalox' },
       { k: 'vs. Li-Ion Batteries', v: '23 t vs. ~142 t (14.8 d night)' },
-      { k: 'Surface Shuttle Dry', v: '~80–95 t (no TPS or flaps)' },
     ],
     highlights: [
       { color: 'cyan', text: 'Enable "Tank Cutaway" (C) to peer beneath the regolith mound at the buried LOX, LCH4 & reserve tanks.' },
-      { color: 'emerald', text: 'SOFC / recuperated turbine provides 100 kWe lunar-night backup using stored methalox.' },
+      { color: 'emerald', text: 'SOFC / recuperated turbine provides 100 kWe backup power during polar eclipses using stored methalox.' },
       { color: 'violet', text: 'Switch to Phase 4 to deploy the 2.8–5.6 km Electromagnetic Mass Driver on the ridge.' },
     ],
   },
@@ -176,7 +235,7 @@ export const VIEWS = {
     ],
     highlights: [
       { color: 'cyan', text: 'Depot icons remain slightly enlarged so you can locate and click them across the 60 R⊕ gap.' },
-      { color: 'amber', text: 'Toggle "BLT Tanker" to compare direct 4–5 d vs. sweeping 90–110 d ballistic lunar transfers.' },
+      { color: 'amber', text: 'Hover any spacecraft route to read transfer time, Δv, and propellant closure.' },
     ],
   },
 };

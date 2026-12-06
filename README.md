@@ -6,10 +6,10 @@ A permanent, three-node SpaceX Starship-derived cislunar propellant depot archit
 
 * **`Starship_Lunar_Depot_Architecture.docx`** — Full architecture specification covering the unified methalox (`O/F ≈ 3.55:1`, NBP `~90.2 K` LOX / `~111 K` LCH4) three-node network, delta-v & mass-budget closures, key trade rationales, open lunar oxygen ISRU interface, dual-use infrastructure synergies, and phased evolution path through Phase 4 (far-term Lunar Electromagnetic Mass Driver).
 * **`visualization/`** — Interactive Three.js (r170, bundled locally) 3D web application featuring:
-  * **Cislunar Overview & True Distance Ratio (`60.2 R⊕`)** with real NASA/LRO high-resolution Earth (4K day + 2K topographic normal, ocean specular, Black Marble night lights, 2K satellite clouds) and Moon (2K LRO color mosaic + LRO laser altimetry relief with Lommel-Seeliger photometry).
+  * **Cislunar Overview & True Distance Ratio (`60.2 R⊕`)** with real NASA/LRO high-resolution Earth (4K day + 2K topographic normal, ocean specular, Black Marble night lights, 2K satellite clouds) and Moon (2K LRO color mosaic + LRO laser altimetry relief with Lommel-Seeliger photometry), direct fast Earth–EML1 transfers (`~3.80 km/s`, 4–5 days), and interactive mouseover telemetry tooltips on every spacecraft route.
   * **Dual Stretched 2-Stage LEO Depots** (`2× ~2,300 t`) close-up over the curved Earth horizon, with internal tank cutaway showing the vacuum-jacketed double common bulkhead (`90.2 K` LOX / `111 K` LCH4, preventing `90.7 K` methane solidification).
   * **Paired Spin-Settled EML1 Depot** (`~0.5–1 rpm`, `~0.005–0.01 g`), isolated multi-mission Crew Return Reserve tank, optical/RF comm relay & lunar PNT beacon, and Phase 4 electromagnetic LOX catcher.
-  * **Regolith-Shielded Lunar Surface Depot** diorama with buried cryo tanks (`C` cutaway), open-trade ISRU O₂ plant, lunar-night backup power (SOFC/turbine), blast berm, sintered hex-tile landing pads, autonomous tanker rover, tile-less Lunar-Only Shuttle, and Phase 4 Electromagnetic Mass Driver.
+  * **Regolith-Shielded Lunar South Pole Depot** (`~89°S` illuminated rim) diorama with low-angle grazing sunlight, Earth hovering near the horizon, buried cryo tanks (`C` cutaway), open-trade ISRU O₂ plant, lunar-night backup power (SOFC/turbine), blast berm, sintered hex-tile landing pads, autonomous tanker rover, tile-less Lunar-Only Shuttle, and Phase 4 Electromagnetic Mass Driver.
 
 > **Note:** Mars missions start directly from the LEO depot.
 
