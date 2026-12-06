@@ -1,5 +1,9 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
+import { EffectComposer } from '../vendor/postprocessing/EffectComposer.js';
+import { RenderPass } from '../vendor/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from '../vendor/postprocessing/OutputPass.js';
 import { PHASES, VIEWS, ROUTE_INFO } from './data.js';
 import {
   loadPlanetTextures,
@@ -17,6 +21,7 @@ import {
   createMoonMaterial,
   createAtmosphereMaterial,
   createFlowArcMaterial,
+  createGravityPotentialMaterial,
 } from './shaders.js';
 import {
   createMaterialLibrary,
@@ -292,14 +297,15 @@ function buildCislunarStage(tex, mats) {
     });
     return ship;
   };
-  const shipLeoEml1 = tagShip(createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.14 }), 'ch4_direct');
-  const shipAeroRet = tagShip(createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.14 }), 'aero_return');
-  const shipLunarUp = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.13 }), 'lox_up');
-  const shipLunarDn = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.13 }), 'ch4_down');
-  const shipDirect  = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.14 }), 'direct_mode_a');
-  const shipP2Ch4   = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.13 }), 'p2_ch4_direct');
-  stage.add(shipLeoEml1, shipAeroRet, shipLunarUp, shipLunarDn, shipDirect, shipP2Ch4);
-  const fleetShips = [shipLeoEml1, shipAeroRet, shipLunarUp, shipLunarDn, shipDirect, shipP2Ch4];
+  const shipLeoEml1  = tagShip(createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.14 }), 'ch4_direct');
+  const shipAeroRet  = tagShip(createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.14 }), 'aero_return');
+  const shipLunarUp  = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.13 }), 'lox_up');
+  const shipLunarDn  = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.13 }), 'ch4_down');
+  const shipDirect   = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.14 }), 'direct_mode_a');
+  const shipCargoRet = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.14 }), 'cargo_return');
+  const shipP2Ch4    = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.13 }), 'p2_ch4_direct');
+  stage.add(shipLeoEml1, shipAeroRet, shipLunarUp, shipLunarDn, shipDirect, shipCargoRet, shipP2Ch4);
+  const fleetShips = [shipLeoEml1, shipAeroRet, shipLunarUp, shipLunarDn, shipDirect, shipCargoRet, shipP2Ch4];
 
   // Phase 4 mass-driver stream canisters
   const mdStream = [];
@@ -483,7 +489,7 @@ function buildCislunarStage(tex, mats) {
     ]);
     const arcCh4Direct = addTube(flowsGroup, curveCh4Direct, tubeR * 1.08, 0xf59e0b, 0.24, 3.0, 0.32, 96, 'ch4_direct');
 
-    // 2. EML1 -> Earth Skip-Pass Aerocapture return (~10.8 km/s)
+    // 2. EML1 -> Earth Skip-Pass Aerocapture return (GREY — empty methane tanker return!)
     const aeroPerigee = new THREE.Vector3(eX - eR * 1.05, -eR * 0.18, -eR * 0.12);
     const curveAeroRet = new THREE.CatmullRomCurve3([
       eml1Pt.clone(),
@@ -493,7 +499,7 @@ function buildCislunarStage(tex, mats) {
       new THREE.Vector3(eX + eR * 0.45, eR * 0.18, leoR * 1.02),
       leoDepPt.clone(),
     ]);
-    const arcAeroRet = addTube(flowsGroup, curveAeroRet, tubeR * 0.88, 0xfb923c, 0.22, 2.0, 0.24, 128, 'aero_return');
+    const arcAeroRet = addTube(flowsGroup, curveAeroRet, tubeR * 0.88, 0x94a3b8, 0.22, 2.0, 0.28, 128, 'aero_return');
 
     // 3. Lunar South Pole -> EML1 LOX Export Shuttle (Cyan UP, arcs cleanly clear of southern limb!)
     const curveLoxUp = new THREE.CatmullRomCurve3([
@@ -513,7 +519,7 @@ function buildCislunarStage(tex, mats) {
     ]);
     const arcCh4Dn = addTube(flowsGroup, curveCh4Dn, tubeR * 1.1, 0xf59e0b, 0.38, 2.0, 0.34, 64, 'ch4_down');
 
-    // 5. Mode A: Direct LEO -> Lunar South Pole Heavy Cargo (~6.00 km/s)
+    // 5. Mode A: Direct LEO -> Lunar South Pole Heavy Cargo (GREEN — loaded cargo flight!)
     const curveDirect = new THREE.CatmullRomCurve3([
       new THREE.Vector3(eX + leoR * 0.8, -leoR * 0.45, -leoR * 0.35),
       new THREE.Vector3(eX + span * 0.44, -span * 0.17, -span * 0.14),
@@ -521,7 +527,17 @@ function buildCislunarStage(tex, mats) {
       new THREE.Vector3(mX - mR * 1.25, -mR * 1.65, 0.04),
       surfPos.clone(),
     ]);
-    const arcDirect = addTube(flowsGroup, curveDirect, tubeR * 0.92, 0x7dd3fc, 0.2, 3.0, 0.24, 96, 'direct_mode_a');
+    const arcDirect = addTube(flowsGroup, curveDirect, tubeR * 1.04, 0x22c55e, 0.2, 3.0, 0.3, 96, 'direct_mode_a');
+
+    // 5b. Mode A: Lunar South Pole -> Earth Cargo Ship Return (GREY — empty return to Earth entry!)
+    const curveCargoRet = new THREE.CatmullRomCurve3([
+      surfPos.clone(),
+      new THREE.Vector3(mX - mR * 1.2, -mR * 1.9, span * 0.14),
+      new THREE.Vector3(eX + span * 0.68, -span * 0.22, span * 0.24),
+      new THREE.Vector3(eX + span * 0.26, -span * 0.18, span * 0.2),
+      new THREE.Vector3(eX + eR * 0.72, -eR * 0.36, eR * 0.68),
+    ]);
+    const arcCargoRet = addTube(flowsGroup, curveCargoRet, tubeR * 0.86, 0x94a3b8, 0.19, 2.0, 0.26, 112, 'cargo_return');
 
     // 6. Phase 2 temporary direct LEO -> Lunar South Pole LCH4 tanker (~9.1 t/t)
     const curveP2Ch4 = new THREE.CatmullRomCurve3([
@@ -559,6 +575,77 @@ function buildCislunarStage(tex, mats) {
     commsGroup.add(makeLine(eml1Pt, new THREE.Vector3(mX - mR * 0.9, mR * 0.42, 0), 0x818cf8, 0.22));
     dynamicGroup.add(commsGroup);
 
+    // 9. 3D CR3BP Rotating-Frame Gravity-Potential (Jacobi / Roche) Contour Mesh
+    const gravityGroup = new THREE.Group();
+    const mu = 0.0121506; // exact Earth–Moon mass ratio (L1 at 84.91% of Earth–Moon span!)
+    const gwCenterX = (eX + mX) * 0.5;
+    const gwW = span * 2.15;
+    const gwD = span * 1.65;
+    const gwSegX = 160;
+    const gwSegZ = 120;
+    const gwGeo = new THREE.PlaneGeometry(gwW, gwD, gwSegX, gwSegZ);
+    gwGeo.rotateX(-Math.PI / 2);
+    const gPos = gwGeo.attributes.position;
+    const potArr = new Float32Array(gPos.count);
+
+    const eps1 = isTrueScale ? 0.032 : 0.095;
+    const eps2 = isTrueScale ? 0.015 : 0.036;
+    const evalOmega = (wx, wz) => {
+      const xi = (wx - eX) / span - mu;
+      const zeta = wz / span;
+      const r1 = Math.sqrt((xi + mu) * (xi + mu) + zeta * zeta + eps1 * eps1);
+      const r2 = Math.sqrt((xi - (1 - mu)) * (xi - (1 - mu)) + zeta * zeta + eps2 * eps2);
+      return (1 - mu) / r1 + mu / r2 + 0.5 * (xi * xi + zeta * zeta);
+    };
+
+    const saddlePot = evalOmega(eml1X, 0);
+    // Keep depth visually dramatic yet cleanly beneath Earth, Moon & South Pole trajectories
+    const potMin = 1.46;
+    const potMax = isTrueScale ? 7.5 : 5.8;
+    const baseY = isTrueScale ? -4.2 : -6.4;
+    const wellScale = isTrueScale ? 6.2 : 4.2;
+
+    const potToY = (omega) => {
+      // Smoothly log-compress extreme singularity inside Earth core while preserving crisp EML1 saddle
+      const d = Math.max(0, omega - potMin);
+      const shaped = Math.log1p(d * 1.45) * wellScale;
+      return baseY - shaped;
+    };
+
+    for (let i = 0; i < gPos.count; i++) {
+      const wx = gPos.getX(i) + gwCenterX;
+      const wz = gPos.getZ(i);
+      const om = evalOmega(wx, wz);
+      potArr[i] = om;
+      gPos.setX(i, wx);
+      gPos.setY(i, potToY(om));
+    }
+    gwGeo.setAttribute('aPotential', new THREE.BufferAttribute(potArr, 1));
+    gwGeo.computeVertexNormals();
+
+    const gravityMat = createGravityPotentialMaterial(saddlePot, potMin, potMax, gwW * 0.48, gwCenterX);
+    const gravityMesh = new THREE.Mesh(gwGeo, gravityMat);
+    gravityGroup.add(gravityMesh);
+
+    // Vertical tether pin + luminous ring marking the exact EML1 saddle crest directly beneath the hub
+    const saddleY = potToY(saddlePot);
+    const saddlePin = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(eml1X, saddleY, 0),
+        new THREE.Vector3(eml1X, 0, 0),
+      ]),
+      new THREE.LineDashedMaterial({ color: 0x67e8f9, dashSize: 0.45, gapSize: 0.3, transparent: true, opacity: 0.62 })
+    );
+    saddlePin.computeLineDistances();
+    const saddleRing = new THREE.Mesh(
+      new THREE.RingGeometry(isTrueScale ? 0.55 : 0.42, isTrueScale ? 0.9 : 0.72, 32),
+      new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+    );
+    saddleRing.rotation.x = -Math.PI / 2;
+    saddleRing.position.set(eml1X, saddleY + 0.08, 0);
+    gravityGroup.add(saddlePin, saddleRing);
+    dynamicGroup.add(gravityGroup);
+
     const labels = [
       { pos: new THREE.Vector3(eX, eR + 2.2, 0), text: 'Dual LEO Depots', sub: '2× 2,300 t · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo' },
       { pos: new THREE.Vector3(eml1X, hRy + 1.3, 0), text: 'EML1 Spin-Settled Depot', sub: '~58,000 km lunar alt. · Click to inspect', color: '#38bdf8', clickView: 'eml1', phaseMin: 3 },
@@ -567,9 +654,9 @@ function buildCislunarStage(tex, mats) {
 
     geomState = {
       eX, mX, eR, mR, eml1X, leoR, isTrueScale,
-      leoRingGroup, leoRingB, haloGroup, haloLineMat, flowsGroup, commsGroup,
-      arcCh4Direct, arcAeroRet, arcLoxUp, arcCh4Dn, arcDirect, arcP2Ch4, arcMD, mdMat,
-      curveCh4Direct, curveAeroRet, curveLoxUp, curveCh4Dn, curveDirect, curveP2Ch4, curveMD,
+      leoRingGroup, leoRingB, haloGroup, haloLineMat, flowsGroup, commsGroup, gravityGroup, gravityMat,
+      arcCh4Direct, arcAeroRet, arcLoxUp, arcCh4Dn, arcDirect, arcCargoRet, arcP2Ch4, arcMD, mdMat,
+      curveCh4Direct, curveAeroRet, curveLoxUp, curveCh4Dn, curveDirect, curveCargoRet, curveP2Ch4, curveMD,
       labels,
     };
   }
@@ -617,9 +704,11 @@ function buildCislunarStage(tex, mats) {
       geomState.flowsGroup.visible = showFlows;
       geomState.leoRingB.visible = st.showDualRaan && p >= 2;
       geomState.commsGroup.visible = st.showComms && p >= 3;
+      geomState.gravityGroup.visible = st.showGravity;
 
       geomState.arcP2Ch4.visible = p === 2;
       geomState.arcDirect.visible = p >= 2;
+      geomState.arcCargoRet.visible = p >= 2;
       geomState.arcCh4Direct.visible = p >= 3;
       geomState.arcAeroRet.visible = p >= 3 && st.useAero;
       geomState.arcLoxUp.visible = p >= 3;
@@ -628,6 +717,7 @@ function buildCislunarStage(tex, mats) {
 
       shipP2Ch4.visible = showFlows && p === 2;
       shipDirect.visible = showFlows && p >= 2;
+      shipCargoRet.visible = showFlows && p >= 2;
       shipLeoEml1.visible = showFlows && p >= 3;
       shipAeroRet.visible = showFlows && p >= 3 && st.useAero;
       shipLunarUp.visible = showFlows && p >= 3;
@@ -646,6 +736,7 @@ function buildCislunarStage(tex, mats) {
       eml1Marker.rotation.z += dt * 0.7;
 
       flowMats.forEach((m) => (m.uniforms.uTime.value = t));
+      if (geomState.gravityMat) geomState.gravityMat.uniforms.uTime.value = t;
 
       if (shipLeoEml1.visible) {
         placeOnCurve(shipLeoEml1, geomState.curveCh4Direct, t * 0.11);
@@ -663,6 +754,7 @@ function buildCislunarStage(tex, mats) {
       if (shipLunarUp.visible) placeOnCurve(shipLunarUp, geomState.curveLoxUp, t * 0.22);
       if (shipLunarDn.visible) placeOnCurve(shipLunarDn, geomState.curveCh4Dn, t * 0.22 + 0.5);
       if (shipDirect.visible) placeOnCurve(shipDirect, geomState.curveDirect, t * 0.095 + 0.2);
+      if (shipCargoRet.visible) placeOnCurve(shipCargoRet, geomState.curveCargoRet, t * 0.095 + 0.68);
       if (shipP2Ch4.visible) placeOnCurve(shipP2Ch4, geomState.curveP2Ch4, t * 0.12);
 
       if (st.phase >= 4 && st.showFlows) {
@@ -718,9 +810,38 @@ async function bootstrap() {
     useAero: true,
     showLabels: true,
     showDualRaan: false,
+    showGravity: true,
+    useBloom: true,
     playing: true,
     speed: 1.0,
   };
+
+  // Selective HDR Bloom composer (HalfFloat HDR target so only bright emissives > 0.88 glow!)
+  let composer = null;
+  let bloomPass = null;
+  try {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rt = new THREE.WebGLRenderTarget(
+      Math.max(1, Math.floor(window.innerWidth * dpr)),
+      Math.max(1, Math.floor(window.innerHeight * dpr)),
+      { type: THREE.HalfFloatType, samples: 2 }
+    );
+    composer = new EffectComposer(renderer, rt);
+    composer.setPixelRatio(dpr);
+    composer.setSize(window.innerWidth, window.innerHeight);
+    composer.addPass(new RenderPass(scene, camera));
+    bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.40, // strength — crisp selective glow, never washed out
+      0.46, // radius
+      0.88  // threshold — leaves sunlit planets & stainless steel sharp
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+  } catch (err) {
+    console.warn('HDR Bloom unavailable, falling back to direct render:', err);
+    composer = null;
+  }
 
   const CAMERA_PRESETS = {
     cislunar:  { pos: [0, 26, 68],     target: [0, 0, 0],        minD: 10, maxD: 240 },
@@ -958,6 +1079,8 @@ async function bootstrap() {
     document.getElementById('tog-aero').classList.toggle('active', state.useAero);
     document.getElementById('tog-labels').classList.toggle('active', state.showLabels);
     document.getElementById('tog-raan').classList.toggle('active', state.showDualRaan);
+    document.getElementById('tog-gravity').classList.toggle('active', state.showGravity);
+    document.getElementById('tog-bloom').classList.toggle('active', state.useBloom && !!composer);
     document.getElementById('btn-play').textContent = state.playing ? '❚❚ Pause' : '▶ Play';
   }
 
@@ -985,6 +1108,8 @@ async function bootstrap() {
   bindToggle('tog-aero', 'useAero');
   bindToggle('tog-labels', 'showLabels');
   bindToggle('tog-raan', 'showDualRaan');
+  bindToggle('tog-gravity', 'showGravity');
+  bindToggle('tog-bloom', 'useBloom');
 
   document.getElementById('btn-play').addEventListener('click', () => {
     state.playing = !state.playing;
@@ -1013,6 +1138,8 @@ async function bootstrap() {
     else if (k === '4') switchView('surface');
     else if (k === '5') switchView('truescale');
     else if (k === 'c') { state.cutaway = !state.cutaway; syncAll(); updateHUD(); }
+    else if (k === 'g') { state.showGravity = !state.showGravity; syncAll(); updateHUD(); }
+    else if (k === 'b') { state.useBloom = !state.useBloom; updateHUD(); }
     else if (k === 'l') { state.showLabels = !state.showLabels; updateHUD(); }
     else if (k === 'h') { inspectorEl.classList.toggle('collapsed'); applyCameraViewOffset(); setCamera(state.view, false); }
     else if (k === ' ') { e.preventDefault(); state.playing = !state.playing; updateHUD(); }
@@ -1136,7 +1263,13 @@ async function bootstrap() {
   });
 
   window.addEventListener('resize', () => {
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    renderer.setSize(w, h);
+    if (composer) {
+      composer.setSize(w, h);
+      if (bloomPass) bloomPass.resolution.set(w, h);
+    }
     applyCameraViewOffset();
   });
 
@@ -1174,7 +1307,11 @@ async function bootstrap() {
     else if (state.activeStage === 'eml1') stages.eml1.userData.update(dt, simTime);
     else if (state.activeStage === 'surface') stages.surface.userData.update(dt, simTime);
 
-    renderer.render(scene, camera);
+    if (state.useBloom && composer) {
+      composer.render();
+    } else {
+      renderer.render(scene, camera);
+    }
     updateLabels();
 
     if (firstFrame) {

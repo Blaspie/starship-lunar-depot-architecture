@@ -509,6 +509,8 @@ html, body {
 
 .tog-btn.active .tog-dot { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
 .tog-btn.active .tog-dot.amber { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.tog-btn.active .tog-dot.emerald { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+.tog-btn.active .tog-dot.slate { background: #cbd5e1; box-shadow: 0 0 8px #94a3b8; }
 .tog-btn.active .tog-dot.violet { background: var(--violet); box-shadow: 0 0 8px var(--violet); }
 .tog-btn.active .tog-dot.rose { background: var(--rose); box-shadow: 0 0 8px var(--rose); }
 

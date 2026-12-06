@@ -330,9 +330,9 @@ export function createFlowArcMaterial(colorHex, speed = 0.35, repeats = 3.0, bas
         float pulse = smoothstep(0.0, 0.72, phase) * (1.0 - smoothstep(0.72, 0.88, phase));
         float head = exp(-pow((phase - 0.75) * 18.0, 2.0));
         float edgeFade = smoothstep(0.0, 0.04, vUv.x) * smoothstep(1.0, 0.96, vUv.x);
-        vec3 col = uColor * (0.9 + 1.2 * pulse) + vec3(1.0) * head * 0.65;
+        vec3 col = uColor * (0.95 + 1.35 * pulse) + vec3(1.0) * head * 0.95;
         float alpha = (uBaseAlpha + 0.62 * pulse + 0.35 * head) * edgeFade;
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.95));
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.96));
       }
     `,
     transparent: true,
@@ -377,6 +377,90 @@ export function createPlasmaMaterial() {
     `,
     transparent: true,
     blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+}
+
+// 3D CR3BP Rotating-Frame Gravity-Potential (Jacobi / Roche) Contour Mesh Shader
+// Features anti-aliased fwidth equipotential contours, subtle grid lines, radial edge fade,
+// and a highlighted critical Roche figure-8 saddle contour crossing precisely at EML1.
+export function createGravityPotentialMaterial(saddlePot, potMin, potMax, maxRadius, centerX) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uSaddlePot: { value: saddlePot },
+      uPotMin: { value: potMin },
+      uPotMax: { value: potMax },
+      uMaxRadius: { value: maxRadius },
+      uCenterX: { value: centerX },
+    },
+    vertexShader: /* glsl */ `
+      attribute float aPotential;
+      varying float vPot;
+      varying vec2 vXZ;
+      void main() {
+        vPot = aPotential;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vXZ = wp.xz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uSaddlePot;
+      uniform float uPotMin;
+      uniform float uPotMax;
+      uniform float uMaxRadius;
+      uniform float uCenterX;
+
+      varying float vPot;
+      varying vec2 vXZ;
+
+      void main() {
+        // Radial soft vignette so no hard rectangular border floats in space
+        vec2 rel = vec2((vXZ.x - uCenterX) * 0.84, vXZ.y * 1.18);
+        float dist = length(rel) / uMaxRadius;
+        float edgeFade = 1.0 - smoothstep(0.62, 0.98, dist);
+        if (edgeFade <= 0.005) discard;
+
+        // Normalized potential depth: 0 = outer rim / saddle crest, 1 = deep planetary well
+        float depth = clamp((vPot - uPotMin) / max(0.001, uPotMax - uPotMin), 0.0, 1.0);
+
+        // Log-compressed equipotential contour spacing so BOTH shallow L1 saddle and deep wells show crisp rings
+        float cCoord = log2(max(0.08, vPot - uPotMin + 0.14)) * 9.5;
+        float cFw = max(fwidth(cCoord), 0.0005);
+        float cDist = abs(fract(cCoord - 0.5) - 0.5) / cFw;
+        float contour = 1.0 - smoothstep(0.55, 1.45, cDist);
+
+        // Subtle warped wireframe coordinate grid
+        vec2 gCoord = vXZ * (18.0 / max(10.0, uMaxRadius));
+        vec2 gFw = max(fwidth(gCoord), vec2(0.0005));
+        vec2 gDist = abs(fract(gCoord - 0.5) - 0.5) / gFw;
+        float grid = 1.0 - smoothstep(0.45, 1.25, min(gDist.x, gDist.y));
+
+        // Critical Roche figure-8 saddle contour intersecting right at EML1!
+        float sDiff = abs(vPot - uSaddlePot);
+        float sFw = max(fwidth(vPot), 0.0004);
+        float saddleLine = 1.0 - smoothstep(0.8, 2.6, sDiff / sFw);
+        float saddlePulse = 0.85 + 0.15 * sin(uTime * 2.2);
+
+        // Color ramp: subtle slate-indigo outer -> deep royal blue/violet in funnel -> crisp cyan contours
+        vec3 baseFill = mix(vec3(0.04, 0.11, 0.22), vec3(0.11, 0.20, 0.48), pow(depth, 0.65));
+        vec3 contourCol = mix(vec3(0.16, 0.58, 0.88), vec3(0.45, 0.84, 1.0), pow(depth, 0.5));
+        vec3 gridCol = vec3(0.20, 0.42, 0.68);
+        vec3 rocheCol = vec3(0.55, 0.96, 1.0) * (1.28 * saddlePulse);
+
+        vec3 col = baseFill;
+        col = mix(col, gridCol, grid * 0.28);
+        col = mix(col, contourCol, contour * 0.72);
+        col += rocheCol * saddleLine * 0.92;
+
+        float alpha = (0.075 + depth * 0.14 + grid * 0.065 + contour * 0.24 + saddleLine * 0.45) * edgeFade;
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.82));
+      }
+    `,
+    transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
