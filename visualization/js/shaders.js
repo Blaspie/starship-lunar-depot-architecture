@@ -1,13 +1,18 @@
 import * as THREE from '../vendor/three.module.min.js';
 
-// Day/Night photorealistic Earth surface shader with specular oceans, twilight scatter & city lights
-export function createEarthMaterial(dayTex, nightTex, roughTex, sunDir) {
+// Photorealistic 4K NASA Earth surface shader with derivative TBN normal mapping,
+// ocean specular glint, projected cloud shadows, Rayleigh limb scatter & 2K city lights
+export function createEarthMaterial(dayTex, nightTex, specTex, normalTex, cloudTex, sunDir) {
   return new THREE.ShaderMaterial({
     uniforms: {
       uDayMap: { value: dayTex },
       uNightMap: { value: nightTex },
-      uRoughMap: { value: roughTex },
+      uSpecMap: { value: specTex },
+      uNormalMap: { value: normalTex },
+      uCloudMap: { value: cloudTex },
+      uCloudOffset: { value: 0.0 },
       uSunDir: { value: sunDir.clone().normalize() },
+      uNormalScale: { value: 1.65 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -24,44 +29,233 @@ export function createEarthMaterial(dayTex, nightTex, roughTex, sunDir) {
     fragmentShader: /* glsl */ `
       uniform sampler2D uDayMap;
       uniform sampler2D uNightMap;
-      uniform sampler2D uRoughMap;
+      uniform sampler2D uSpecMap;
+      uniform sampler2D uNormalMap;
+      uniform sampler2D uCloudMap;
+      uniform float uCloudOffset;
       uniform vec3 uSunDir;
+      uniform float uNormalScale;
+
+      varying vec2 vUv;
+      varying vec3 vNormalWorld;
+      varying vec3 vPosWorld;
+
+      // Cotangent frame from screen-space derivatives (gives crisp mountain relief without vertex tangents)
+      vec3 perturbNormal(vec3 N, vec3 p, vec2 uv, vec3 mapN) {
+        vec3 dp1 = dFdx(p);
+        vec3 dp2 = dFdy(p);
+        vec2 duv1 = dFdx(uv);
+        vec2 duv2 = dFdy(uv);
+        vec3 dp2perp = cross(dp2, N);
+        vec3 dp1perp = cross(N, dp1);
+        vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+        vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+        float invmax = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-8);
+        mat3 TBN = mat3(T * invmax, B * invmax, N);
+        return normalize(TBN * mapN);
+      }
+
+      void main() {
+        vec3 Ngeom = normalize(vNormalWorld);
+        vec3 L = normalize(uSunDir);
+        vec3 V = normalize(cameraPosition - vPosWorld);
+
+        vec3 mapN = texture2D(uNormalMap, vUv).xyz * 2.0 - 1.0;
+        mapN.xy *= uNormalScale;
+        vec3 N = perturbNormal(Ngeom, vPosWorld, vUv, normalize(mapN));
+
+        float specMask = texture2D(uSpecMap, vUv).r; // high = ocean, low = land
+        float ocean = smoothstep(0.18, 0.55, specMask);
+        // Keep ocean flat for clean sun glint; keep full topographic bump on land
+        vec3 Nlit = normalize(mix(N, Ngeom, ocean * 0.92));
+
+        float ndlGeom = dot(Ngeom, L);
+        float ndl = dot(Nlit, L);
+        float dayFactor = smoothstep(-0.14, 0.20, ndlGeom);
+        float diffuse = max(ndl, 0.0);
+
+        vec3 dayCol = texture2D(uDayMap, vUv).rgb;
+        // Subtle vibrancy boost for realistic orbital photography look
+        float luma = dot(dayCol, vec3(0.299, 0.587, 0.114));
+        dayCol = mix(vec3(luma), dayCol, 1.14);
+
+        // Soft cloud shadow projected onto Earth's surface
+        vec2 cUv = vec2(fract(vUv.x + uCloudOffset + 0.0022), clamp(vUv.y - 0.0012, 0.0, 1.0));
+        float cloudShadow = 1.0 - smoothstep(0.18, 0.78, texture2D(uCloudMap, cUv).r) * 0.34 * smoothstep(0.0, 0.3, ndlGeom);
+
+        // Crisp sun glint over oceans (broad scatter + tight hotspot)
+        vec3 H = normalize(L + V);
+        float ndh = max(dot(Nlit, H), 0.0);
+        float glint = (pow(ndh, 68.0) * 0.72 + pow(ndh, 14.0) * 0.14) * ocean * smoothstep(0.0, 0.25, ndlGeom) * cloudShadow;
+
+        // Rayleigh atmospheric scattering rising toward the sunlit limb
+        float fresnel = pow(1.0 - max(dot(Ngeom, V), 0.0), 3.1);
+        float sunVis = smoothstep(-0.22, 0.38, ndlGeom);
+        vec3 atmoTint = vec3(0.24, 0.56, 1.0) * fresnel * (0.14 + 0.78 * sunVis);
+
+        // Subtle warm sunset glow across the terminator
+        float term = exp(-pow((ndlGeom + 0.025) * 9.0, 2.0));
+        vec3 termTint = vec3(0.75, 0.34, 0.14) * term * 0.19;
+
+        // Real 2K NASA Black Marble city lights on the night hemisphere
+        vec3 nightLights = texture2D(uNightMap, vUv).rgb;
+        float cloudBlock = 1.0 - texture2D(uCloudMap, vec2(fract(vUv.x + uCloudOffset), vUv.y)).r * 0.52;
+        vec3 nightSide = dayCol * 0.018 + nightLights * vec3(1.0, 0.80, 0.48) * 1.45 * cloudBlock * (1.0 - dayFactor);
+
+        vec3 daySide = dayCol * (0.045 + 1.24 * pow(diffuse, 0.88)) * cloudShadow + vec3(1.0, 0.97, 0.92) * glint;
+
+        vec3 col = mix(nightSide, daySide, dayFactor) + atmoTint + termTint;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+}
+
+// High-detail 2K satellite cloud deck shader with twilight tinting & dark night side
+export function createCloudMaterial(cloudTex, sunDir, opacity = 0.82) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uCloudMap: { value: cloudTex },
+      uSunDir: { value: sunDir.clone().normalize() },
+      uOpacity: { value: opacity },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormalWorld;
+      varying vec3 vPosWorld;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vPosWorld = wp.xyz;
+        vNormalWorld = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uCloudMap;
+      uniform vec3 uSunDir;
+      uniform float uOpacity;
       varying vec2 vUv;
       varying vec3 vNormalWorld;
       varying vec3 vPosWorld;
 
       void main() {
+        float c = texture2D(uCloudMap, vUv).r;
+        float alpha = smoothstep(0.08, 0.75, c) * uOpacity;
+        if (alpha < 0.01) discard;
+
         vec3 N = normalize(vNormalWorld);
         vec3 L = normalize(uSunDir);
         vec3 V = normalize(cameraPosition - vPosWorld);
-
         float ndl = dot(N, L);
-        float dayFactor = smoothstep(-0.14, 0.22, ndl);
-        float diffuse = max(ndl, 0.0);
 
-        vec3 dayCol = texture2D(uDayMap, vUv).rgb;
-        vec3 nightCol = texture2D(uNightMap, vUv).rgb;
-        float rough = texture2D(uRoughMap, vUv).r; // low = ocean, high = land
-        float oceanMask = 1.0 - smoothstep(0.25, 0.55, rough);
+        float lit = smoothstep(-0.14, 0.28, ndl);
+        float diff = 0.03 + 1.12 * max(ndl, 0.0);
+        float term = exp(-pow((ndl + 0.01) * 9.5, 2.0));
+        vec3 cloudCol = mix(vec3(0.06, 0.09, 0.14), vec3(0.95, 0.97, 1.0) * diff, lit);
+        cloudCol += vec3(0.85, 0.42, 0.22) * term * 0.22;
 
-        // Ocean sun glint
-        vec3 H = normalize(L + V);
-        float spec = pow(max(dot(N, H), 0.0), 42.0) * oceanMask * smoothstep(0.0, 0.2, ndl) * 0.55;
+        // Soft Rayleigh blue fade near limb
+        float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+        cloudCol = mix(cloudCol, vec3(0.42, 0.68, 1.0), rim * 0.35 * lit);
 
-        // Subtle Rayleigh limb scatter on sunlit hemisphere
-        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
-        vec3 atmoTint = vec3(0.24, 0.56, 1.0) * fresnel * (0.18 + 0.72 * smoothstep(-0.2, 0.35, ndl));
+        // Hide dark-side clouds partially so city lights glow sharply
+        gl_FragColor = vec4(cloudCol, alpha * (0.28 + 0.72 * lit));
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+  });
+}
 
-        // Soft warm terminator band
-        float term = exp(-pow((ndl + 0.02) * 8.5, 2.0));
-        vec3 termTint = vec3(0.55, 0.26, 0.14) * term * 0.18;
+// High-detail LRO Lunar surface shader: Lommel-Seeliger/Lambert dust photometry,
+// dual-scale crater relief normals (LRO laser altimetry + high-freq detail) & subtle Earthshine
+export function createMoonMaterial(colorTex, bumpTex, sunDir, { earthshine = 0.085, bumpStrength = 4.2 } = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColorMap: { value: colorTex },
+      uBumpMap: { value: bumpTex },
+      uSunDir: { value: sunDir.clone().normalize() },
+      uEarthshine: { value: earthshine },
+      uBumpStrength: { value: bumpStrength },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormalWorld;
+      varying vec3 vPosWorld;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vPosWorld = wp.xyz;
+        vNormalWorld = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uColorMap;
+      uniform sampler2D uBumpMap;
+      uniform vec3 uSunDir;
+      uniform float uEarthshine;
+      uniform float uBumpStrength;
 
-        // Dark-side subtle earthshine + warm golden city lights
-        vec3 nightSide = dayCol * 0.022 + nightCol * vec3(1.0, 0.78, 0.45) * 1.15 * (1.0 - dayFactor);
-        vec3 daySide = dayCol * (0.06 + 1.18 * pow(diffuse, 0.88)) + vec3(0.95, 0.97, 1.0) * spec;
+      varying vec2 vUv;
+      varying vec3 vNormalWorld;
+      varying vec3 vPosWorld;
 
-        vec3 col = mix(nightSide, daySide, dayFactor) + atmoTint + termTint;
-        gl_FragColor = vec4(col, 1.0);
+      void main() {
+        vec3 Ngeom = normalize(vNormalWorld);
+        vec3 L = normalize(uSunDir);
+        vec3 V = normalize(cameraPosition - vPosWorld);
+
+        // Compute tangent basis via screen-space derivatives
+        vec3 dp1 = dFdx(vPosWorld);
+        vec3 dp2 = dFdy(vPosWorld);
+        vec2 duv1 = dFdx(vUv);
+        vec2 duv2 = dFdy(vUv);
+        vec3 dp2perp = cross(dp2, Ngeom);
+        vec3 dp1perp = cross(Ngeom, dp1);
+        vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+        vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+        float invmax = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-8);
+        mat3 TBN = mat3(T * invmax, B * invmax, Ngeom);
+
+        // Finite-difference LRO elevation gradient + fine albedo micro-crater derivative
+        vec2 e1 = vec2(1.0 / 1024.0, 1.0 / 512.0);
+        float hL = texture2D(uBumpMap, vUv - vec2(e1.x, 0.0)).r;
+        float hR = texture2D(uBumpMap, vUv + vec2(e1.x, 0.0)).r;
+        float hD = texture2D(uBumpMap, vUv - vec2(0.0, e1.y)).r;
+        float hU = texture2D(uBumpMap, vUv + vec2(0.0, e1.y)).r;
+
+        vec2 e2 = vec2(1.0 / 2048.0, 1.0 / 1024.0);
+        float cL = texture2D(uColorMap, vUv - vec2(e2.x, 0.0)).r;
+        float cR = texture2D(uColorMap, vUv + vec2(e2.x, 0.0)).r;
+        float cD = texture2D(uColorMap, vUv - vec2(0.0, e2.y)).r;
+        float cU = texture2D(uColorMap, vUv + vec2(0.0, e2.y)).r;
+
+        float dx = (hL - hR) * uBumpStrength + (cL - cR) * (uBumpStrength * 0.28);
+        float dy = (hD - hU) * uBumpStrength + (cD - cU) * (uBumpStrength * 0.28);
+        vec3 N = normalize(TBN * normalize(vec3(dx, dy, 1.0)));
+
+        float mu0Geom = dot(Ngeom, L);
+        float mu0 = max(dot(N, L), 0.0);
+        float mu = max(dot(N, V), 0.08);
+
+        // Authentic lunar dust photometry (blend of Lommel-Seeliger & Lambert -> realistic flat bright disc + razor-sharp terminator!)
+        float lommel = mu0 / (mu0 + mu * 0.62 + 0.001);
+        float shade = mix(mu0, lommel * 1.25, 0.58);
+        // Smooth self-shadowing cutoff right past the geometric terminator
+        float termMask = smoothstep(-0.04, 0.09, mu0Geom);
+        // Enhance crater-rim micro-contrast near the raking terminator
+        float grazingBoost = 1.0 + 0.35 * exp(-pow((mu0Geom - 0.14) * 5.0, 2.0));
+
+        vec3 albedo = texture2D(uColorMap, vUv).rgb;
+        // Slight cool-neutral contrast tuning to bring out lunar maria & bright ray craters
+        albedo = pow(albedo, vec3(1.06));
+
+        vec3 sunlit = albedo * shade * termMask * grazingBoost * 1.18;
+        vec3 darkSide = albedo * vec3(0.76, 0.86, 1.0) * uEarthshine * (0.45 + 0.55 * max(dot(N, normalize(-L + vec3(0.0, 0.2, 0.3))), 0.0));
+
+        gl_FragColor = vec4(sunlit + darkSide, 1.0);
       }
     `,
   });
@@ -104,48 +298,6 @@ export function createAtmosphereMaterial(sunDir, color = new THREE.Color(0x3b8bf
     blending: THREE.AdditiveBlending,
     transparent: true,
     depthWrite: false,
-  });
-}
-
-// Animated translucent Van Allen radiation belt torus shader
-export function createRadiationBeltMaterial(colorHex, baseOpacity = 0.22) {
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: { value: 0 },
-      uColor: { value: new THREE.Color(colorHex) },
-      uOpacity: { value: baseOpacity },
-    },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      varying vec3 vNormalView;
-      varying vec3 vViewDir;
-      void main() {
-        vUv = uv;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vNormalView = normalize(normalMatrix * normal);
-        vViewDir = normalize(-mv.xyz);
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uTime;
-      uniform vec3 uColor;
-      uniform float uOpacity;
-      varying vec2 vUv;
-      varying vec3 vNormalView;
-      varying vec3 vViewDir;
-      void main() {
-        float fres = pow(1.0 - abs(dot(vNormalView, vViewDir)), 1.6);
-        float wave = 0.72 + 0.28 * sin(vUv.x * 25.1327 - uTime * 1.4 + sin(vUv.y * 12.566) * 1.2);
-        float band = 0.65 + 0.35 * sin(vUv.y * 18.849 + uTime * 0.9);
-        float a = (0.35 + 0.65 * fres) * wave * band * uOpacity;
-        gl_FragColor = vec4(uColor * 1.3, a);
-      }
-    `,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
   });
 }
 

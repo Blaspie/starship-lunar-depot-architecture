@@ -7,7 +7,7 @@ export const PHASES = {
     short: 'Phase 1',
     title: 'Phase 1 — LEO Depot & Pre-ISRU Campaigns',
     summary:
-      'Initial stretched 2-stage NBP LEO Methalox Depot (~2,300 t) deployed on a reusable Super Heavy booster. Temporary, mission-specific elliptical staging used only if pre-ISRU round-trip missions exceed single-tank capacity—no permanent FTO depot.',
+      'Initial stretched 2-stage NBP LEO Methalox Depot (~2,300 t) deployed on a reusable Super Heavy booster to aggregate Earth tanker flights and support early pre-ISRU lunar missions.',
     metrics: [
       { label: 'Active Nodes', value: '1 (LEO)' },
       { label: 'LEO Capacity', value: '2,300 t' },
@@ -20,7 +20,7 @@ export const PHASES = {
     short: 'Phase 2',
     title: 'Phase 2 — Lunar Surface Methalox Activation',
     summary:
-      'Dual LEO depots (~4,600 t total) online. Regolith-bermed Lunar Surface Depot activates alongside industrial lunar LOX ISRU (process open). Direct LEO → Surface LCH4 deliveries (~9.1 t LEO/t LCH4) supply initial surface buffer; elliptical staging retired.',
+      'Dual LEO depots (~4,600 t total) online. Regolith-bermed Lunar Surface Depot activates alongside industrial lunar LOX ISRU (process open). Direct LEO → Surface LCH4 deliveries (~9.1 t LEO/t LCH4) supply the initial surface buffer.',
     metrics: [
       { label: 'Active Nodes', value: '2 (LEO + Surface)' },
       { label: 'Surface Leverage', value: '~4.5× (78%)' },
@@ -66,7 +66,8 @@ export const VIEWS = {
     title: 'Three-Node Unified Methalox Network',
     subtitle: 'LEO (350–420 km) · EML1 (~58,000 km lunar alt.) · Lunar Surface',
     description:
-      'Co-locates Normal-Boiling-Point (NBP) liquid oxygen (~90.2 K) and liquid methane (~111 K) at every refueling node—eliminating permanent FTO precession lockouts and gravity-well propellant splits. Click any depot node to fly into a detailed 3D inspection.',
+      'Co-locates Normal-Boiling-Point (NBP) liquid oxygen (~90.2 K) and liquid methane (~111 K) at every refueling node so no vehicle must cross a gravity well to pair propellants. Click any depot node to fly into a detailed 3D inspection.',
+    marsNote: 'Note: Mars missions start directly from the LEO depot.',
     specs: [
       { k: 'O/F Mass Ratio', v: '3.55 : 1 (78% LOX / 22% LCH4)' },
       { k: 'Storage Standard', v: 'NBP ~90.2 K LOX / ~111 K LCH4' },
@@ -78,7 +79,7 @@ export const VIEWS = {
     highlights: [
       { color: 'cyan', text: 'Lunar LOX exported UP from Surface → EML1 (78% of methalox mass).' },
       { color: 'amber', text: 'Earth LCH4 routed LEO Depot B → EML1 → Surface (−45% launches vs. direct).' },
-      { color: 'rose', text: 'Toggle "Retired FTO" to see why the 281 × 34,500 km depot was cut (Van Allen belts + 50-day J2 RAAN drift).' },
+      { color: 'violet', text: 'EML1 hosts optical/RF comm relay & lunar PNT beacon with continuous Earth/Moon sightlines.' },
     ],
   },
   leo: {
@@ -90,7 +91,8 @@ export const VIEWS = {
     title: 'Dual Stretched 2-Stage LEO Depots',
     subtitle: '2× ~2,300 t Combined (~4,600 t) · Reusable Super Heavy Launch',
     description:
-      'Two stripped, stretched 2-stage Starship depots (no heat shield, no aero flaps, 3 RVacs each) launched on 100% reusable Super Heavy boosters. Offers ~130–150 t mass margin per hull for heavy Whipple MMOD armor, active ZBO cryocoolers, and N+1 redundancy over a monolithic SSTO booster.',
+      'Two stripped, stretched 2-stage Starship depots (no heat shield, no aero flaps, 3 RVacs each) launched on 100% reusable Super Heavy boosters. Offers ~130–150 t mass margin per hull for heavy Whipple MMOD armor, active ZBO cryocoolers, and N+1 redundancy.',
+    marsNote: 'Note: Mars missions start directly from the LEO depot (Depot A).',
     specs: [
       { k: 'Combined Capacity', v: '~4,600 t (2× ~2,300 t)' },
       { k: 'Depot A / Depot B', v: '3.55:1 Methalox / LCH4-Heavy' },
@@ -102,7 +104,7 @@ export const VIEWS = {
     highlights: [
       { color: 'cyan', text: 'NBP ~90.2 K cuts theoretical Carnot cryocooler power by ~41% vs. 70 K subcooling.' },
       { color: 'amber', text: 'Enable "Tank Cutaway" (C) to inspect the double common bulkhead preventing 90.7 K solid-methane freezing.' },
-      { color: 'emerald', text: 'Depot A dispatches lunar direct & aerobraking Mars ships; Depot B stages bulk LCH4 for EML1.' },
+      { color: 'emerald', text: 'Depot A fuels direct lunar departures; Depot B stages bulk LCH4 bound for EML1.' },
     ],
   },
   eml1: {
@@ -153,50 +155,28 @@ export const VIEWS = {
       { color: 'violet', text: 'Switch to Phase 4 to deploy the 2.8–5.6 km Electromagnetic Mass Driver on the ridge.' },
     ],
   },
-  mars: {
-    id: 'mars',
-    stage: 'cislunar',
-    label: 'Mars Departures',
-    key: '5',
-    badge: 'INTERPLANETARY TRADE · OBERTH ANALYSIS',
-    title: 'Mars & Deep-Space Departure Geometry',
-    subtitle: 'Direct from LEO Depot A vs. Specialized EML1 Oberth Staging',
-    description:
-      'Because reaching EML1 (~3.80 km/s) already costs as much Δv as a full cargo TMI from LEO (~3.83 km/s), standard aerobraking Mars Starships depart directly from LEO Depot A in a single tank (~620 t cargo / ~796 t fast crew). EML1 is reserved for high-C3, non-aerobraking, or permanently space-based deep-space vehicles.',
-    specs: [
-      { k: 'Mars Cargo (LEO Direct)', v: '~620 t prop (v∞ 3.5 km/s)' },
-      { k: 'Mars Fast Crew (LEO)', v: '~796 t prop (v∞ 6.0 km/s)' },
-      { k: 'Mars via EML1 Penalty', v: '+9% to +40% extra tankers' },
-      { k: 'Propulsive Mars Orbit', v: 'EML1 wins (−10% launches)' },
-      { k: 'Outer System (v∞≥8.5)', v: 'EML1 wins (−3% to −5%)' },
-      { k: 'Earth Flyby Perigee', v: '10.75 km/s Oberth boost' },
-    ],
-    highlights: [
-      { color: 'amber', text: 'Amber-red departure arc: standard aerobraking Mars Starships leave straight from LEO Depot A.' },
-      { color: 'violet', text: 'Violet Oberth flyby arc: specialized non-aerobraking / high-C3 missions drop from EML1 past Earth.' },
-    ],
-  },
   truescale: {
     id: 'truescale',
     stage: 'cislunar',
     label: 'True Distance',
-    key: '6',
+    key: '5',
     badge: 'PROPORTIONAL EARTH–MOON SPACING (60.2 R⊕)',
     title: 'True Earth–EML1–Moon Distance Ratio',
     subtitle: 'Earth–Moon: 384,400 km · EML1: 326,400 km (84.9% to Moon)',
     description:
       'Shows true proportional spacing between Earth (R = 6,378 km), the Moon (R = 1,737 km, 60.2 Earth radii away), and EML1 sitting 84.9% of the way to the Moon (~58,000 km lunar altitude). Notice why EML1 is thermally benign: Earth subtends only 2.2° and the Moon 3.3°.',
+    marsNote: 'Note: Mars missions start directly from the LEO depot.',
     specs: [
       { k: 'Earth–Moon Distance', v: '384,400 km (60.2 R⊕)' },
       { k: 'Earth–EML1 Distance', v: '326,400 km (51.2 R⊕)' },
       { k: 'Moon–EML1 Altitude', v: '~58,000 km (33.4 R☾)' },
       { k: 'LEO Depot Altitude', v: '350–420 km (0.06 R⊕)' },
-      { k: 'Retired FTO Apogee', v: '34,500 km (5.4 R⊕)' },
       { k: 'Earth / Moon Radius', v: '6,378 km / 1,737 km (3.67:1)' },
+      { k: 'Sky View at EML1', v: '<0.1% of 4π sphere' },
     ],
     highlights: [
-      { color: 'cyan', text: 'Depot icons remain subtly enlarged so you can locate and click them across the 60 R⊕ gap.' },
-      { color: 'rose', text: 'Toggle "Retired FTO" to see how tightly the 34,500 km orbit sits inside Earth’s Van Allen belts.' },
+      { color: 'cyan', text: 'Depot icons remain slightly enlarged so you can locate and click them across the 60 R⊕ gap.' },
+      { color: 'amber', text: 'Toggle "BLT Tanker" to compare direct 4–5 d vs. sweeping 90–110 d ballistic lunar transfers.' },
     ],
   },
 };

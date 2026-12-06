@@ -618,9 +618,9 @@ export function createLandingPadTexture() {
   return tex;
 }
 
-// Fine lunar regolith ground albedo + bump for surface hero diorama
+// Fine lunar regolith ground albedo + bump for surface hero diorama (1024×1024 crisp crater detail)
 export function createRegolithTexture() {
-  const size = 512;
+  const size = 1024;
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d');
@@ -630,9 +630,10 @@ export function createRegolithTexture() {
     for (let x = 0; x < size; x++) {
       const u = x / size;
       const v = y / size;
-      const n = fbmWrap(u, v, 8, 4, 613);
+      const n1 = fbmWrap(u, v, 8, 4, 613);
+      const n2 = valueNoise2(u * 64, v * 64, 64, 919);
       const grain = hash2(x, y, 811);
-      const val = Math.floor(110 + (n - 0.5) * 46 + (grain - 0.5) * 26);
+      const val = Math.floor(114 + (n1 - 0.5) * 48 + (n2 - 0.5) * 20 + (grain - 0.5) * 24);
       const idx = (y * size + x) * 4;
       d[idx] = val;
       d[idx + 1] = val;
@@ -642,26 +643,82 @@ export function createRegolithTexture() {
   }
   ctx.putImageData(img, 0, 0);
   const rand = mulberry32(7373);
-  for (let i = 0; i < 180; i++) {
+  for (let i = 0; i < 420; i++) {
     const cx = rand() * size;
     const cy = rand() * size;
-    const r = 1.5 + Math.pow(rand(), 2.2) * 14;
-    const g = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 1.2);
-    g.addColorStop(0, 'rgba(62,62,64,0.42)');
-    g.addColorStop(0.78, 'rgba(84,84,86,0.28)');
-    g.addColorStop(0.92, 'rgba(178,178,176,0.35)');
+    const r = 1.6 + Math.pow(rand(), 2.4) * 26;
+    const g = ctx.createRadialGradient(cx, cy, r * 0.08, cx, cy, r * 1.25);
+    g.addColorStop(0, 'rgba(54,54,56,0.48)');
+    g.addColorStop(0.76, 'rgba(78,78,80,0.32)');
+    g.addColorStop(0.9, 'rgba(188,188,186,0.42)');
     g.addColorStop(1, 'rgba(120,120,120,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(cx, cy, r * 1.2, 0, Math.PI * 2);
+    ctx.arc(cx, cy, r * 1.25, 0, Math.PI * 2);
     ctx.fill();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(6, 6);
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
+}
+
+// Load real local high-resolution NASA/LRO planet maps (4K Earth day, 2K normal/spec/lights/clouds, 2K LRO Moon + elevation)
+export async function loadPlanetTextures(maxAniso = 8) {
+  const loader = new THREE.TextureLoader();
+  const loadOne = (url, isColor = true) =>
+    new Promise((resolve, reject) => {
+      loader.load(
+        url,
+        (t) => {
+          t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+          t.wrapS = THREE.RepeatWrapping;
+          t.wrapT = THREE.ClampToEdgeWrapping;
+          t.anisotropy = Math.min(8, maxAniso);
+          t.generateMipmaps = true;
+          t.minFilter = THREE.LinearMipmapLinearFilter;
+          t.magFilter = THREE.LinearFilter;
+          resolve(t);
+        },
+        undefined,
+        reject
+      );
+    });
+
+  try {
+    const [dayTex, normalTex, specTex, nightTex, cloudTex, moonColor, moonBump] = await Promise.all([
+      loadOne('./assets/earth_day_2k.jpg', true),
+      loadOne('./assets/earth_normal_2k.jpg', false),
+      loadOne('./assets/earth_specular_2k.jpg', false),
+      loadOne('./assets/earth_lights_2k.png', true),
+      loadOne('./assets/earth_clouds_2k.jpg', false),
+      loadOne('./assets/moon_color_2k.jpg', true),
+      loadOne('./assets/moon_bump_2k.jpg', false),
+    ]);
+    return {
+      earth: { dayTex, normalTex, specTex, nightTex, cloudTex },
+      moon: { diffTex: moonColor, bumpTex: moonBump },
+      hiRes: true,
+    };
+  } catch (err) {
+    console.warn('Falling back to procedural planet textures:', err);
+    const e = createEarthTextures();
+    const m = createMoonTextures();
+    // Synthesize neutral flat normal texture for fallback
+    const nc = document.createElement('canvas');
+    nc.width = nc.height = 4;
+    const nctx = nc.getContext('2d');
+    nctx.fillStyle = 'rgb(128,128,255)';
+    nctx.fillRect(0, 0, 4, 4);
+    const flatN = new THREE.CanvasTexture(nc);
+    return {
+      earth: { dayTex: e.dayTex, normalTex: flatN, specTex: e.roughTex, nightTex: e.nightTex, cloudTex: e.cloudTex },
+      moon: m,
+      hiRes: false,
+    };
+  }
 }
 
 // Crinkled gold/silver MLI blanket bump

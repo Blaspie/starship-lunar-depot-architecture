@@ -55,8 +55,7 @@
     <span class="leg-item"><i style="background:#38bdf8"></i>LOX (90.2 K)</span>
     <span class="leg-item"><i style="background:#f59e0b"></i>LCH4 (111 K)</span>
     <span class="leg-item"><i style="background:#10b981"></i>Crew Reserve</span>
-    <span class="leg-item"><i style="background:#a78bfa"></i>PNT / High-C3</span>
-    <span class="leg-item"><i style="background:#f43f5e"></i>Retired FTO</span>
+    <span class="leg-item"><i style="background:#a78bfa"></i>Comms / PNT</span>
   </div>
 
   <!-- Right Collapsible Inspector Drawer -->
@@ -65,6 +64,7 @@
     <h1 class="insp-title" id="view-title">Three-Node Unified Methalox Network</h1>
     <div class="insp-sub" id="view-subtitle"></div>
     <p class="insp-desc" id="view-desc"></p>
+    <div id="view-mars-note" class="mars-note"></div>
 
     <div class="section-heading">KEY SPECIFICATIONS</div>
     <div id="view-specs" class="specs-grid"></div>
@@ -80,9 +80,6 @@
       <button id="tog-flows" class="tog-btn active" title="Toggle trajectory arcs">
         <span class="tog-dot"></span>Flow Arcs
       </button>
-      <button id="tog-fto" class="tog-btn" title="Shortcut: F — Compare retired FTO & Van Allen belts">
-        <span class="tog-dot rose"></span>Retired FTO
-      </button>
       <button id="tog-comms" class="tog-btn active" title="EML1 Optical/RF relay & PNT">
         <span class="tog-dot violet"></span>Comms / PNT
       </button>
@@ -95,8 +92,8 @@
       <button id="tog-labels" class="tog-btn active" title="Shortcut: L">
         <span class="tog-dot"></span>3D Callouts
       </button>
-      <button id="tog-raan" class="tog-btn" title="Show Dual-RAAN LEO depot plane option">
-        <span class="tog-dot"></span>Dual RAAN
+      <button id="tog-raan" class="tog-btn span-2" title="Show Dual-RAAN LEO depot plane option">
+        <span class="tog-dot"></span>Dual-RAAN LEO Plane
       </button>
     </div>
 
@@ -109,7 +106,7 @@
     </div>
 
     <div class="kbd-hint">
-      Drag to orbit · Scroll to zoom · Click nodes to inspect · Keys <b>1–6</b> views · <b>C</b> cutaway · <b>F</b> FTO · <b>Space</b> pause
+      Drag to orbit · Scroll to zoom · Click nodes to inspect · Keys <b>1–5</b> views · <b>C</b> cutaway · <b>L</b> labels · <b>Space</b> pause
     </div>
   </aside>
 
@@ -119,8 +116,7 @@
     <button class="dock-btn" data-view="leo"><kbd>2</kbd>LEO Dual Depots</button>
     <button class="dock-btn" data-view="eml1"><kbd>3</kbd>EML1 Spin Hub</button>
     <button class="dock-btn" data-view="surface"><kbd>4</kbd>Lunar Surface</button>
-    <button class="dock-btn" data-view="mars"><kbd>5</kbd>Mars Trade</button>
-    <button class="dock-btn" data-view="truescale"><kbd>6</kbd>True Distance</button>
+    <button class="dock-btn" data-view="truescale"><kbd>5</kbd>True Distance</button>
   </nav>
 
   <script type="module" src="./js/main.js"></script>

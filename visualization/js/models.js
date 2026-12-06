@@ -1,5 +1,12 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createEarthMaterial, createAtmosphereMaterial, createPlasmaMaterial, createGlowTexture } from './shaders.js';
+import {
+  createEarthMaterial,
+  createCloudMaterial,
+  createMoonMaterial,
+  createAtmosphereMaterial,
+  createPlasmaMaterial,
+  createGlowTexture,
+} from './shaders.js';
 
 export function createMaterialLibrary(tex) {
   return {
@@ -521,36 +528,41 @@ function attachZBOHardware(depot, mats, span = 4.6) {
 export function createHeroLEOStage(tex, mats, sunDir) {
   const stage = new THREE.Group();
 
-  // Giant photorealistic Earth horizon curving below (simulates ~142° angular diameter!)
+  // Giant photorealistic 4K Earth horizon curving below (simulates ~142° angular diameter!)
   const eR = 135;
-  const earth = new THREE.Mesh(
-    new THREE.SphereGeometry(eR, 96, 64),
-    createEarthMaterial(tex.earth.dayTex, tex.earth.nightTex, tex.earth.roughTex, sunDir)
+  const earthMat = createEarthMaterial(
+    tex.earth.dayTex,
+    tex.earth.nightTex,
+    tex.earth.specTex,
+    tex.earth.normalTex,
+    tex.earth.cloudTex,
+    sunDir
   );
+  earthMat.uniforms.uNormalScale.value = 2.0;
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(eR, 128, 96), earthMat);
   earth.position.set(0, -eR - 9.5, -18);
-  earth.rotation.set(0.35, -1.85, 0.12);
+  earth.rotation.set(0.42, -2.05, 0.14);
   stage.add(earth);
 
   const clouds = new THREE.Mesh(
-    new THREE.SphereGeometry(eR + 0.45, 72, 48),
-    new THREE.MeshStandardMaterial({
-      map: tex.earth.cloudTex,
-      transparent: true,
-      opacity: 0.72,
-      roughness: 0.9,
-      depthWrite: false,
-    })
+    new THREE.SphereGeometry(eR + 0.55, 108, 72),
+    createCloudMaterial(tex.earth.cloudTex, sunDir, 0.84)
   );
   clouds.position.copy(earth.position);
   clouds.rotation.copy(earth.rotation);
   stage.add(clouds);
 
-  const atmo = new THREE.Mesh(
-    new THREE.SphereGeometry(eR * 1.032, 64, 48),
-    createAtmosphereMaterial(sunDir, new THREE.Color(0x3b8bff), 1.35)
+  const atmoInner = new THREE.Mesh(
+    new THREE.SphereGeometry(eR * 1.022, 80, 56),
+    createAtmosphereMaterial(sunDir, new THREE.Color(0x52a8ff), 1.45)
   );
-  atmo.position.copy(earth.position);
-  stage.add(atmo);
+  atmoInner.position.copy(earth.position);
+  const atmoOuter = new THREE.Mesh(
+    new THREE.SphereGeometry(eR * 1.045, 72, 48),
+    createAtmosphereMaterial(sunDir, new THREE.Color(0x2563eb), 0.72)
+  );
+  atmoOuter.position.copy(earth.position);
+  stage.add(atmoInner, atmoOuter);
 
   // Depot A — Standard 3.55:1 Methalox (2,300 t)
   const depotA = createStretchedDepotHull(mats, { variant: 'methalox', loxFill: 0.84, ch4Fill: 0.8 });
@@ -594,7 +606,7 @@ export function createHeroLEOStage(tex, mats, sunDir) {
 
   // Labels anchor positions in world coords
   const labels = [
-    { pos: new THREE.Vector3(0.2, 3.6, 3.8), text: 'Depot A · Methalox (2,300 t)', sub: '3.55:1 O/F · Direct Lunar & Mars', color: '#38bdf8' },
+    { pos: new THREE.Vector3(0.2, 3.6, 3.8), text: 'Depot A · Methalox (2,300 t)', sub: '3.55:1 O/F · Standard Methalox', color: '#38bdf8' },
     { pos: new THREE.Vector3(0.0, 2.0, -4.6), text: 'Depot B · LCH4-Heavy (2,300 t)', sub: 'Stages bulk CH4 for EML1', color: '#f59e0b' },
     { pos: new THREE.Vector3(10.2, 1.8, -4.6), text: 'Earth Tanker (Docked)', sub: 'NBP cryo transfer active', color: '#e2e8f0' },
     { pos: new THREE.Vector3(0.8, 0.4, 3.8), text: 'Double Common Bulkhead', sub: 'Vacuum-jacketed · 90.2 K / 111 K', color: '#e0f2fe', cutawayOnly: true },
@@ -631,36 +643,41 @@ export function createHeroLEOStage(tex, mats, sunDir) {
 export function createHeroEML1Stage(tex, mats, sunDir) {
   const stage = new THREE.Group();
 
-  // Distant Earth (upper-left) & Moon (mid-right) framed cleanly on opposite flanks
+  // Distant 4K Earth (upper-left) & 2K LRO Moon (mid-right) framed cleanly on opposite flanks
   const bgEarth = new THREE.Mesh(
-    new THREE.SphereGeometry(10.5, 48, 32),
-    createEarthMaterial(tex.earth.dayTex, tex.earth.nightTex, tex.earth.roughTex, sunDir)
+    new THREE.SphereGeometry(10.5, 64, 48),
+    createEarthMaterial(
+      tex.earth.dayTex,
+      tex.earth.nightTex,
+      tex.earth.specTex,
+      tex.earth.normalTex,
+      tex.earth.cloudTex,
+      sunDir
+    )
   );
-  bgEarth.position.set(-54, 18, -115);
-  bgEarth.rotation.y = -1.6;
+  bgEarth.position.set(-46, 17, -112);
+  bgEarth.rotation.y = -1.75;
   stage.add(bgEarth);
+  const bgClouds = new THREE.Mesh(
+    new THREE.SphereGeometry(10.65, 56, 40),
+    createCloudMaterial(tex.earth.cloudTex, sunDir, 0.78)
+  );
+  bgClouds.position.copy(bgEarth.position);
+  bgClouds.rotation.copy(bgEarth.rotation);
+  stage.add(bgClouds);
   const bgAtmo = new THREE.Mesh(
-    new THREE.SphereGeometry(11.05, 32, 24),
-    createAtmosphereMaterial(sunDir, new THREE.Color(0x3b8bff), 1.2)
+    new THREE.SphereGeometry(11.15, 40, 28),
+    createAtmosphereMaterial(sunDir, new THREE.Color(0x3b8bff), 1.25)
   );
   bgAtmo.position.copy(bgEarth.position);
   stage.add(bgAtmo);
 
   const bgMoon = new THREE.Mesh(
-    new THREE.SphereGeometry(9.5, 56, 40),
-    new THREE.MeshStandardMaterial({
-      map: tex.moon.diffTex,
-      bumpMap: tex.moon.bumpTex,
-      bumpScale: 0.22,
-      emissiveMap: tex.moon.diffTex,
-      emissive: new THREE.Color(0x3a4250),
-      emissiveIntensity: 0.35,
-      roughness: 0.92,
-      metalness: 0.0,
-    })
+    new THREE.SphereGeometry(9.6, 84, 60),
+    createMoonMaterial(tex.moon.diffTex, tex.moon.bumpTex, sunDir, { earthshine: 0.11, bumpStrength: 4.8 })
   );
-  bgMoon.position.set(58, -10, -108);
-  bgMoon.rotation.y = -1.75;
+  bgMoon.position.set(40, -10, -106);
+  bgMoon.rotation.y = -1.55;
   stage.add(bgMoon);
 
   // Rotating Paired Depot Assembly (spins around Z axis so tanks sit along ±X -> aft domes point outward!)
@@ -869,17 +886,31 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
 export function createHeroSurfaceStage(tex, mats, sunDir) {
   const stage = new THREE.Group();
 
-  // Blue Earth hanging overhead in the stark black lunar sky (Earthrise!)
+  // Blue 4K Earth hanging overhead in the stark black lunar sky (Earthrise!)
   const skyEarth = new THREE.Mesh(
-    new THREE.SphereGeometry(11.5, 48, 32),
-    createEarthMaterial(tex.earth.dayTex, tex.earth.nightTex, tex.earth.roughTex, sunDir)
+    new THREE.SphereGeometry(12.2, 64, 48),
+    createEarthMaterial(
+      tex.earth.dayTex,
+      tex.earth.nightTex,
+      tex.earth.specTex,
+      tex.earth.normalTex,
+      tex.earth.cloudTex,
+      sunDir
+    )
   );
-  skyEarth.position.set(-48, 56, -155);
+  skyEarth.position.set(-42, 52, -148);
   skyEarth.rotation.set(0.25, -1.9, 0.15);
   stage.add(skyEarth);
+  const skyClouds = new THREE.Mesh(
+    new THREE.SphereGeometry(12.38, 56, 40),
+    createCloudMaterial(tex.earth.cloudTex, sunDir, 0.8)
+  );
+  skyClouds.position.copy(skyEarth.position);
+  skyClouds.rotation.copy(skyEarth.rotation);
+  stage.add(skyClouds);
   const skyAtmo = new THREE.Mesh(
-    new THREE.SphereGeometry(12.0, 32, 24),
-    createAtmosphereMaterial(sunDir, new THREE.Color(0x3b8bff), 1.25)
+    new THREE.SphereGeometry(12.95, 40, 28),
+    createAtmosphereMaterial(sunDir, new THREE.Color(0x3b8bff), 1.3)
   );
   skyAtmo.position.copy(skyEarth.position);
   stage.add(skyAtmo);

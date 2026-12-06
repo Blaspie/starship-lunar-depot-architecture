@@ -371,7 +371,29 @@ html, body {
   font-size: 10.7px;
   line-height: 1.4;
   color: #c7d3e3;
-  margin-bottom: 8px;
+  margin-bottom: 7px;
+}
+
+.mars-note {
+  display: none;
+  font-size: 10.2px;
+  line-height: 1.35;
+  color: #cbd5e1;
+  background: rgba(56, 189, 248, 0.09);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-left: 2.5px solid var(--cyan);
+  border-radius: 6px;
+  padding: 5px 8px;
+  margin-bottom: 6px;
+}
+
+.mars-note.visible {
+  display: block;
+}
+
+.tog-btn.span-2 {
+  grid-column: span 2;
+  justify-content: center;
 }
 
 .section-heading {
