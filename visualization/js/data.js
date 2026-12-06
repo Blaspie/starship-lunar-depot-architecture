@@ -15,6 +15,8 @@ export const PHASES = {
       { label: 'Temp. Orbit', value: '281 × 34,500 km' },
       { label: 'Surface ISRU', value: 'None Yet' },
     ],
+    launchesPer100t: '~9.9–11.2',
+    launchesDelta: 'Baseline',
   },
   2: {
     id: 2,
@@ -28,6 +30,8 @@ export const PHASES = {
       { label: 'Direct LEO → Moon', value: '880–1,280 t' },
       { label: 'Methane Cost', value: '~9.1 t/t (Direct)' },
     ],
+    launchesPer100t: '~6.3–7.2',
+    launchesDelta: '−27% to −36%',
   },
   3: {
     id: 3,
@@ -41,6 +45,8 @@ export const PHASES = {
       { label: 'Surface Leverage', value: '~4.5× (78%)' },
       { label: 'Methane Cost', value: '~4.7–5.3 t/t (−45%)' },
     ],
+    launchesPer100t: '~5.6',
+    launchesDelta: '−43% vs. P1',
   },
   4: {
     id: 4,
@@ -54,6 +60,8 @@ export const PHASES = {
       { label: 'Launch Energy', value: '~1.5 kWh/kg' },
       { label: 'Methane Export Cost', value: '0 t (Electric)' },
     ],
+    launchesPer100t: '~4.1',
+    launchesDelta: '−59% vs. P1',
   },
 };
 

@@ -1096,9 +1096,9 @@ function buildCislunarStage(tex, mats) {
       geomState.arcDirect.visible = p === 2;
       geomState.arcCargoRet.visible = p === 2;
 
-      // Phase 3 & 4: mature EML1-staged cargo & propellant network!
+      // Phase 3 & 4: mature EML1-staged cargo & propellant network (always uses aerocapture return)!
       geomState.arcCh4Direct.visible = p >= 3;
-      geomState.arcAeroRet.visible = p >= 3 && st.useAero;
+      geomState.arcAeroRet.visible = p >= 3;
       geomState.arcCargoLeoEml1.visible = p >= 3;
       geomState.arcCargoEml1Pole.visible = p >= 3;
       geomState.arcCargoPoleEml1Ret.visible = p >= 3;
@@ -1117,7 +1117,7 @@ function buildCislunarStage(tex, mats) {
       shipDirect.visible = showFlows && p === 2;
       shipCargoRet.visible = showFlows && p === 2;
       shipLeoEml1.visible = showFlows && p >= 3;
-      shipAeroRet.visible = showFlows && p >= 3 && st.useAero;
+      shipAeroRet.visible = showFlows && p >= 3;
       shipCargoLeoEml1.visible = showFlows && p >= 3;
       shipCargoEml1Pole.visible = showFlows && p >= 3;
       shipCargoPoleEml1Ret.visible = showFlows && p >= 3;
@@ -1221,7 +1221,6 @@ async function bootstrap() {
     phase: 3,
     cutaway: false,
     showFlows: true,
-    useAero: true,
     showLabels: true,
     showDualRaan: false,
     showGravity: true,
@@ -1486,10 +1485,13 @@ async function bootstrap() {
     document.getElementById('phase-metrics').innerHTML = ph.metrics
       .map((m) => `<div class="pm-box"><div class="pm-k">${m.label}</div><div class="pm-v">${m.value}</div></div>`)
       .join('');
+    document.getElementById('phase-eff-val').textContent = `${ph.launchesPer100t} launches`;
+    const deltaEl = document.getElementById('phase-eff-delta');
+    deltaEl.textContent = ph.launchesDelta;
+    deltaEl.classList.toggle('is-base', state.phase === 1);
 
     document.getElementById('tog-cutaway').classList.toggle('active', state.cutaway);
     document.getElementById('tog-flows').classList.toggle('active', state.showFlows);
-    document.getElementById('tog-aero').classList.toggle('active', state.useAero);
     document.getElementById('tog-labels').classList.toggle('active', state.showLabels);
     document.getElementById('tog-raan').classList.toggle('active', state.showDualRaan);
     document.getElementById('tog-gravity').classList.toggle('active', state.showGravity);
@@ -1517,7 +1519,6 @@ async function bootstrap() {
   }
   bindToggle('tog-cutaway', 'cutaway');
   bindToggle('tog-flows', 'showFlows');
-  bindToggle('tog-aero', 'useAero');
   bindToggle('tog-labels', 'showLabels');
   bindToggle('tog-raan', 'showDualRaan');
   bindToggle('tog-gravity', 'showGravity');
