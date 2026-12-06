@@ -683,6 +683,44 @@ html, body {
   color: #ffffff;
 }
 
+.dock-btn.disabled,
+.dock-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+}
+
+.dock-btn.disabled:hover,
+.dock-btn:disabled:hover {
+  color: var(--muted);
+  background: transparent;
+}
+
+.dock-lock {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(148, 163, 184, 0.16);
+  color: #94a3b8;
+  letter-spacing: 0.04em;
+}
+
+.tog-btn.disabled,
+.tog-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.tog-btn.disabled:hover,
+.tog-btn:disabled:hover {
+  border-color: var(--border);
+  background: rgba(15, 23, 42, 0.55);
+}
+
 /* Projected 3D Callout Labels */
 #labels-layer {
   position: fixed;

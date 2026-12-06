@@ -340,3 +340,173 @@ export const VIEWS = {
     ],
   },
 };
+
+// Phase-aware Inspector metadata so zoomed depot & surface stages accurately match Phases 1–4
+export function getViewForPhase(viewId, phase) {
+  const base = VIEWS[viewId];
+  if (!base) return null;
+
+  if (viewId === 'leo') {
+    if (phase === 1) {
+      return {
+        ...base,
+        badge: 'NODE 1 · PHASE 1 · 350–420 KM CIRCULAR',
+        title: 'Initial Stretched Two-Stage LEO Depot',
+        subtitle: '1× ~2,300 t (Depot A) · Reusable Super Heavy Launch',
+        description:
+          'Single stripped, stretched two-stage Starship depot (no heat shield, no aero flaps, 3 Raptor Vacuum engines) aggregating Earth-launched methalox to support NASA Artemis campaigns and temporary final tanking orbit top-offs before Depot B launches in Phase 2.',
+        specs: [
+          { k: 'Active Capacity', v: '~2,300 t (1× Depot A)' },
+          { k: 'Active Tank Type', v: 'Standard 3.55:1 Methalox' },
+          { k: 'Boosters Expended', v: '0 (3 Vacuum engines)' },
+          { k: 'Common Bulkhead', v: 'Vacuum-Jacketed Double Dome' },
+          { k: 'Earth View Factor', v: '~140–145° (~31–34% of sky)' },
+          { k: 'Cooling Power', v: '~27 kW · ~270 m² solar' },
+        ],
+        highlights: [
+          { color: 'violet', text: 'Docked Earth tanker transfers combined methalox (LOX + methane) into Depot A.' },
+          { color: 'cyan', text: 'Depot B (methane-heavy, +2,300 t) joins in Phase 2 once surface ISRU begins.' },
+          { color: 'amber', text: 'Enable "Tank Cutaway" (C) to inspect the vacuum-jacketed double common bulkhead.' },
+        ],
+      };
+    }
+    if (phase === 2) {
+      return {
+        ...base,
+        badge: 'NODE 1 · PHASE 2 · 350–420 KM CIRCULAR',
+        highlights: [
+          { color: 'cyan', text: 'Normal-boiling-point storage (90.2 K) cuts theoretical cryocooler power by ~41% vs. 70 K subcooling.' },
+          { color: 'amber', text: 'Depot B stages bulk liquid methane for interim direct LEO → South Pole tankers (~9.1 t/t).' },
+          { color: 'emerald', text: 'Depot A fuels direct South Pole cargo departures and Mars missions.' },
+        ],
+      };
+    }
+  }
+
+  if (viewId === 'eml1') {
+    if (phase === 3) {
+      return {
+        ...base,
+        badge: 'NODE 2 · PHASE 3 · EARTH–MOON L1 HALO',
+        specs: [
+          { k: 'Station-Keeping', v: '~10–30 m/s per year' },
+          { k: 'Spin Settling', v: '~0.5–1 rpm (~0.005–0.01 g)' },
+          { k: 'LOX Export Method', v: 'Lunar-Only Shuttle (Chemical)' },
+          { k: 'EML1 → South Pole', v: '~2.55 km/s (anytime window)' },
+          { k: 'Earth-Return Burn', v: '~0.68 km/s direct entry' },
+          { k: 'Net Mass Leverage', v: '~1.6–1.9× (~45–50% saved)' },
+        ],
+        highlights: [
+          { color: 'emerald', text: 'Green-striped tank is the physically isolated multi-mission Crew Return Reserve.' },
+          { color: 'cyan', text: 'Approaching Lunar-Only Shuttle lifts 600–900 t LOX up from the South Pole and returns methane.' },
+          { color: 'amber', text: 'Switch to Phase 4 to activate the electromagnetic Mass-Driver LOX Catcher.' },
+        ],
+      };
+    }
+    if (phase >= 4) {
+      return {
+        ...base,
+        badge: 'NODE 2 · PHASE 4 · MASS DRIVER ACTIVE',
+        specs: [
+          { k: 'Station-Keeping', v: '~10–30 m/s per year' },
+          { k: 'Spin Settling', v: '~0.5–1 rpm (~0.005–0.01 g)' },
+          { k: 'LOX Export Method', v: 'Electromagnetic Mass Driver' },
+          { k: 'EML1 → South Pole', v: '~2.55 km/s (anytime window)' },
+          { k: 'Earth-Return Burn', v: '~0.68 km/s direct entry' },
+          { k: 'Net Mass Leverage', v: '~4.5× (78% saved in orbit)' },
+        ],
+        highlights: [
+          { color: 'cyan', text: 'Electromagnetic catcher receives passive LOX canisters from the South Pole with zero methane burned.' },
+          { color: 'emerald', text: 'Green-striped tank holds the physically isolated multi-mission Crew Return Reserve.' },
+          { color: 'amber', text: 'Lunar-Only Shuttles focus on cargo, crew, and methane descent—saving 33–39% cargo propellant.' },
+        ],
+      };
+    }
+  }
+
+  if (viewId === 'surface') {
+    if (phase === 1) {
+      return {
+        ...base,
+        badge: 'PHASE 1 · PRE-ISRU ARTEMIS LANDING SITE',
+        title: 'South Pole Artemis Landing Site',
+        subtitle: 'Unprepared Regolith · Early Outpost · No Depot Yet',
+        description:
+          'Early NASA Artemis expedition site on an illuminated South Pole ridge (~89°S) prior to industrial oxygen ISRU. Landers arrive after temporary final tanking orbit top-off carrying all Earth-origin return propellant alongside a compact portable habitat, vertical polar solar towers, and a small ISRU pilot demo.',
+        specs: [
+          { k: 'Site Location', v: 'Lunar South Pole (~89°S rim)' },
+          { k: 'Surface Depot', v: 'Not Built Yet (Phase 2)' },
+          { k: 'ISRU Oxygen', v: 'Pilot Demo Only (0 t/yr)' },
+          { k: 'Landing Surface', v: 'Natural Polar Regolith' },
+          { k: 'Return Propellant', v: 'Carried Down from Earth' },
+          { k: 'Power Supply', v: 'Portable Polar Solar Towers' },
+        ],
+        highlights: [
+          { color: 'emerald', text: 'Earth-return Starship carries ceramic heat-shield tiles and flaps directly onto the polar ridge.' },
+          { color: 'cyan', text: 'Switch to Phase 2 to deploy the regolith-shielded depot, blast berm, sintered pad, and ISRU plant.' },
+          { color: 'amber', text: 'One-way direct cargo flights from LEO can deliver the Phase 2 power and ISRU plant.' },
+        ],
+      };
+    }
+    if (phase === 2) {
+      return {
+        ...base,
+        badge: 'NODE 3 · PHASE 2 · SURFACE ISRU ACTIVATION',
+        subtitle: 'Local ISRU LOX (78%) + Direct-Supplied Methane (22%)',
+        specs: [
+          { k: 'Site Location', v: 'Lunar South Pole (~89°S rim)' },
+          { k: 'Active Pads', v: '1 Sintered Pad (Direct Ship)' },
+          { k: 'LOX Demand', v: '~92 t / 100 t landed cargo' },
+          { k: 'Methane Supply', v: 'Self-Carried / Direct (~9.1 t/t)' },
+          { k: 'Thermal Overburden', v: '0.5–1.0 m regolith shielding' },
+          { k: 'Lunar-Night Backup', v: '100 kW = 23 t methalox' },
+        ],
+        highlights: [
+          { color: 'cyan', text: 'Enable "Tank Cutaway" (C) to inspect the buried LOX and methane tanks under the regolith mound.' },
+          { color: 'amber', text: 'Direct LEO ↔ South Pole cargo Starship refuels local ISRU LOX on Pad 2 (Pad 1 opens in Phase 3).' },
+          { color: 'emerald', text: 'Retires the temporary elliptical final tanking orbit immediately (−27% to −36% launches/100 t).' },
+        ],
+      };
+    }
+    if (phase === 3) {
+      return {
+        ...base,
+        badge: 'NODE 3 · PHASE 3 · DUAL-PAD EML1 FEEDER',
+        specs: [
+          { k: 'Site Location', v: 'Lunar South Pole (~89°S rim)' },
+          { k: 'Active Pads', v: '2 Sintered Pads (Shuttles)' },
+          { k: 'LOX Demand', v: '~468 t / 100 t landed (5.1× P2)' },
+          { k: 'Methane Supply', v: 'Via EML1 (~4.7–5.3 t/t, −45%)' },
+          { k: 'Thermal Overburden', v: '0.5–1.0 m regolith shielding' },
+          { k: 'Lunar-Night Backup', v: '100 kW = 23 t methalox' },
+        ],
+        highlights: [
+          { color: 'cyan', text: 'Expanded ISRU plant + Pad 1 LOX Export Shuttle lift 600–900 t oxygen up to the EML1 hub.' },
+          { color: 'emerald', text: 'Both pads host tile-less Lunar-Only Shuttles—keeping Earth heat shields away from lunar dust.' },
+          { color: 'violet', text: 'Switch to Phase 4 to deploy the Electromagnetic Mass Driver and cut LOX demand by 58%.' },
+        ],
+      };
+    }
+    if (phase >= 4) {
+      return {
+        ...base,
+        badge: 'NODE 3 · PHASE 4 · MASS DRIVER ACTIVE',
+        specs: [
+          { k: 'Site Location', v: 'Lunar South Pole (~89°S rim)' },
+          { k: 'Active Pads', v: '2 Sintered Pads (Shuttles)' },
+          { k: 'LOX Demand', v: '~197 t / 100 t landed (−58%)' },
+          { k: 'Mass Driver Track', v: '2.8–5.6 km · 2.35 km/s' },
+          { k: 'Launch Energy', v: '~1.5 kWh/kg (0 t methane)' },
+          { k: 'Lunar-Night Backup', v: '100 kW = 23 t methalox' },
+        ],
+        highlights: [
+          { color: 'violet', text: 'Electromagnetic Mass Driver launches passive LOX canisters straight to the EML1 catcher.' },
+          { color: 'cyan', text: 'Eliminating chemical LOX export cuts lunar oxygen mining demand from ~468 t down to ~197 t per 100 t landed.' },
+          { color: 'emerald', text: 'Enable "Tank Cutaway" (C) to inspect the regolith-buried LOX and methane tank farm.' },
+        ],
+      };
+    }
+  }
+
+  return base;
+}

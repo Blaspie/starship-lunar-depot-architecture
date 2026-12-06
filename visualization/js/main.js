@@ -4,7 +4,7 @@ import { EffectComposer } from '../vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/postprocessing/OutputPass.js';
-import { PHASES, VIEWS, ROUTE_INFO } from './data.js';
+import { PHASES, VIEWS, ROUTE_INFO, getViewForPhase } from './data.js';
 import {
   loadPlanetTextures,
   createStainlessTextures,
@@ -1315,7 +1315,13 @@ async function bootstrap() {
     }
   }
 
+  function isViewAvailable(viewId, phase = state.phase) {
+    if (viewId === 'eml1' && phase < 3) return false;
+    return !!VIEWS[viewId];
+  }
+
   function switchView(viewId) {
+    if (!isViewAvailable(viewId)) return;
     const def = VIEWS[viewId];
     if (!def) return;
     const prevStage = state.activeStage;
@@ -1455,7 +1461,7 @@ async function bootstrap() {
 
   // HUD Updates & Bindings
   function updateHUD() {
-    const v = VIEWS[state.view];
+    const v = getViewForPhase(state.view, state.phase) || VIEWS[state.view];
     document.getElementById('view-badge').textContent = v.badge;
     document.getElementById('view-title').textContent = v.title;
     document.getElementById('view-subtitle').textContent = v.subtitle;
@@ -1476,7 +1482,26 @@ async function bootstrap() {
       .map((h) => `<li class="${h.color}">${h.text}</li>`)
       .join('');
 
-    document.querySelectorAll('.dock-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === state.view));
+    const eml1Avail = state.phase >= 3;
+    document.querySelectorAll('.dock-btn').forEach((b) => {
+      const vid = b.dataset.view;
+      b.classList.toggle('active', vid === state.view);
+      if (vid === 'eml1') {
+        b.disabled = !eml1Avail;
+        b.classList.toggle('disabled', !eml1Avail);
+        b.setAttribute('aria-disabled', String(!eml1Avail));
+        b.innerHTML = eml1Avail
+          ? '<kbd>3</kbd>EML1 Spin Hub'
+          : '<kbd>3</kbd>EML1 Spin Hub <span class="dock-lock">P3+</span>';
+        b.title = eml1Avail
+          ? 'Inspect paired spin-settled EML1 depot (Key: 3)'
+          : 'EML1 depot does not exist yet — available in Phases 3 and 4';
+      } else if (vid === 'leo') {
+        b.innerHTML = `<kbd>2</kbd>${state.phase === 1 ? 'LEO Depot' : 'LEO Dual Depots'}`;
+      } else if (vid === 'surface') {
+        b.innerHTML = `<kbd>4</kbd>${state.phase === 1 ? 'South Pole Site' : 'South Pole Base'}`;
+      }
+    });
     document.querySelectorAll('.phase-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.phase) === state.phase));
 
     const ph = PHASES[state.phase];
@@ -1490,7 +1515,12 @@ async function bootstrap() {
     deltaEl.textContent = ph.launchesDelta;
     deltaEl.classList.toggle('is-base', state.phase === 1);
 
-    document.getElementById('tog-cutaway').classList.toggle('active', state.cutaway);
+    const cutBtn = document.getElementById('tog-cutaway');
+    const noSurfTanks = state.view === 'surface' && state.phase === 1;
+    cutBtn.disabled = noSurfTanks;
+    cutBtn.classList.toggle('disabled', noSurfTanks);
+    cutBtn.classList.toggle('active', state.cutaway && !noSurfTanks);
+    cutBtn.title = noSurfTanks ? 'Surface depot tanks activate in Phase 2' : 'Shortcut: C';
     document.getElementById('tog-flows').classList.toggle('active', state.showFlows);
     document.getElementById('tog-labels').classList.toggle('active', state.showLabels);
     document.getElementById('tog-raan').classList.toggle('active', state.showDualRaan);
@@ -1505,6 +1535,11 @@ async function bootstrap() {
   document.querySelectorAll('.phase-btn').forEach((btn) =>
     btn.addEventListener('click', () => {
       state.phase = Number(btn.dataset.phase);
+      // If user drops to Phase 1 or 2 while viewing EML1 (not yet built), return cleanly to Cislunar Overview
+      if (!isViewAvailable(state.view, state.phase)) {
+        switchView('cislunar');
+        return;
+      }
       syncAll();
       updateHUD();
     })
@@ -1550,7 +1585,12 @@ async function bootstrap() {
     else if (k === '3') switchView('eml1');
     else if (k === '4') switchView('surface');
     else if (k === '5') switchView('truescale');
-    else if (k === 'c') { state.cutaway = !state.cutaway; syncAll(); updateHUD(); }
+    else if (k === 'c') {
+      if (state.view === 'surface' && state.phase === 1) return;
+      state.cutaway = !state.cutaway;
+      syncAll();
+      updateHUD();
+    }
     else if (k === 'g') { state.showGravity = !state.showGravity; syncAll(); updateHUD(); }
     else if (k === 'b') { state.useBloom = !state.useBloom; updateHUD(); }
     else if (k === 'l') { state.showLabels = !state.showLabels; updateHUD(); }
