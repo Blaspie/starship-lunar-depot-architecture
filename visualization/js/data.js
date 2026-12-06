@@ -57,6 +57,27 @@ export const PHASES = {
 };
 
 export const ROUTE_INFO = {
+  earth_tanker_up: {
+    tag: 'EARTH LAUNCH · PROPELLANT SUPPLY',
+    title: 'Earth → LEO Depot (Propellant Tankers)',
+    color: '#38bdf8',
+    pills: ['Δv ~9.2 km/s', '~150 t/flight', 'High cadence'],
+    desc: 'Rapidly reusable Super Heavy + Tanker Starship launches delivering bulk methalox (Depot A) and methane-rich loads (Depot B) from Starbase/KSC up to the 350–420 km LEO depots.',
+  },
+  earth_cargo_up: {
+    tag: 'EARTH LAUNCH · CARGO FLIGHT',
+    title: 'Earth → LEO Depot (Cargo Launch)',
+    color: '#22c55e',
+    pills: ['Δv ~9.2 km/s', '100–200 t cargo', 'Refuels at LEO'],
+    desc: 'Loaded lunar cargo Starship launches from Earth with ~100–200 t payload and docks at LEO Depot A to take on ~390–570 t methalox before departing for EML1 (or ~880–1,280 t in Phase 2 direct mode).',
+  },
+  earth_tanker_ret: {
+    tag: 'EARTH RETURN · EMPTY TANKER',
+    title: 'LEO Depot → Earth (Tanker Return)',
+    color: '#94a3b8',
+    pills: ['Deorbit ~0.12 km/s', 'Empty return', 'Tower catch'],
+    desc: 'After transferring propellant into the Dual LEO Depots, the empty Earth tanker performs a small deorbit burn, reenters, and returns to the launch pad for rapid turnaround reuse.',
+  },
   ch4_direct: {
     tag: 'METHANE SUPPLY · OUTBOUND',
     title: 'LEO Depot B → EML1 (LCH4 Tanker)',
@@ -70,6 +91,34 @@ export const ROUTE_INFO = {
     color: '#94a3b8',
     pills: ['TEI ~0.68 km/s', '~10.8 km/s entry', '~48 t EML1 prop'],
     desc: 'Empty methane tanker refuels ~38 t lunar LOX + ~11 t LCH4 at EML1, drops to Earth perigee, and executes a single skip-pass aerocapture directly back into LEO Depot B—avoiding a full Super Heavy relaunch.',
+  },
+  cargo_leo_eml1: {
+    tag: 'CARGO FLIGHT · LEG 1 (EML1-STAGED)',
+    title: 'LEO Depot A → EML1 (Cargo Outbound)',
+    color: '#22c55e',
+    pills: ['Δv ~3.80 km/s', '4–5 days', '−11–39% LEO prop'],
+    desc: 'In Phase 3/4, cargo Starships stop at EML1 rather than carrying heavy lunar-descent propellant out of Earth’s deep well. Cuts total Earth propellant by ~11–18% in Phase 3 (chemical LOX) and ~33–39% in Phase 4 (Mass Driver)!',
+  },
+  cargo_eml1_pole: {
+    tag: 'CARGO FLIGHT · LEG 2 (DESCENT)',
+    title: 'EML1 → South Pole (Cargo Descent)',
+    color: '#22c55e',
+    pills: ['Δv ~2.55 km/s', '100–200 t cargo', 'Lunar LOX fueled'],
+    desc: 'Cargo descends from EML1 to the Lunar South Pole using lunar-produced LOX stored at EML1—either via the same ship refueled at EML1 or transferred onto a lighter tile-less Lunar-Only Shuttle (~90 t dry).',
+  },
+  cargo_pole_eml1_ret: {
+    tag: 'EMPTY RETURN · LUNAR ASCENT',
+    title: 'South Pole → EML1 (Empty Cargo Return)',
+    color: '#94a3b8',
+    pills: ['Δv ~2.55 km/s', '0–20 t up-cargo', 'ISRU LOX fueled'],
+    desc: 'After unloading cargo at the South Pole depot, the empty lander/shuttle refuels on local surface methalox and ascends back to the EML1 hub for turnaround or Earth-return refueling.',
+  },
+  cargo_eml1_earth_ret: {
+    tag: 'EMPTY RETURN · EARTH ENTRY',
+    title: 'EML1 → Earth (Empty Cargo Return)',
+    color: '#94a3b8',
+    pills: ['TEI ~0.68 km/s', '3–4 days', '~48–72 t EML1 prop'],
+    desc: 'Empty Earth cargo Starship (or up to ~20 t return payload) takes on ~56 t lunar LOX + ~16 t LCH4 at EML1 and returns directly to Earth atmospheric entry & tower catch.',
   },
   lox_up: {
     tag: 'LUNAR LOX EXPORT · ASCENT',
@@ -86,18 +135,18 @@ export const ROUTE_INFO = {
     desc: 'Returning Lunar-Only Shuttle carries Earth-supplied LCH4 down to the South Pole depot using exported lunar LOX as descent oxidizer—cutting Earth launches by ~45% vs. direct surface delivery (~9.1 t/t).',
   },
   direct_mode_a: {
-    tag: 'MODE A · CARGO FLIGHT (OUTBOUND)',
-    title: 'LEO Depot A → Lunar South Pole (Cargo)',
+    tag: 'PHASE 2 · DIRECT CARGO FLIGHT',
+    title: 'LEO Depot A → Lunar South Pole (Direct)',
     color: '#22c55e',
     pills: ['Δv ~6.00 km/s', '3–4 days', '100–200 t cargo'],
-    desc: 'Loaded cargo Starship fuels once at LEO Depot A (~880–1,280 t LEO prop, fits inside a single 1,500 t tank) and lands directly at the South Pole depot to unload 100–200 t of surface cargo.',
+    desc: 'Pre-EML1 direct heavy cargo flight (~880–1,280 t LEO prop). Once EML1 activates in Phase 3, cargo shifts to EML1 staging to cut total Earth propellant by 11–18% (Phase 3) and 33–39% (Phase 4).',
   },
   cargo_return: {
-    tag: 'MODE A · EMPTY CARGO RETURN',
-    title: 'South Pole → Earth (Cargo Ship Return)',
+    tag: 'PHASE 2 · EMPTY DIRECT RETURN',
+    title: 'South Pole → Earth (Direct Return)',
     color: '#94a3b8',
-    pills: ['Δv ~2.80 km/s', '3–4 days', '~179 t surface prop'],
-    desc: 'After unloading cargo at the Lunar South Pole, the empty Starship (or up to ~20 t up-cargo) refuels ~140 t local ISRU LOX + ~39 t buffered LCH4 on the surface and returns directly to Earth atmospheric entry & landing.',
+    pills: ['Δv ~2.80 km/s', '3–4 days', '~157–179 t surf prop'],
+    desc: 'Phase 2 direct return after unloading cargo at the Lunar South Pole: refuels locally produced ISRU LOX + surface-buffered LCH4 and reenters directly at Earth.',
   },
   p2_ch4_direct: {
     tag: 'PHASE 2 ONLY · INTERIM SUPPLY',
@@ -137,15 +186,15 @@ export const VIEWS = {
     specs: [
       { k: 'O/F Mass Ratio', v: '3.55 : 1 (78% LOX / 22% LCH4)' },
       { k: 'Storage Standard', v: 'NBP ~90.2 K LOX / ~111 K LCH4' },
-      { k: 'LEO → South Pole', v: '~6.00 km/s (880–1,280 t prop)' },
-      { k: 'LEO → EML1 LCH4', v: '~3.80 km/s (Direct · 4–5 d)' },
+      { k: 'Cargo via EML1 (P3)', v: '−11% to −18% vs. direct' },
+      { k: 'Cargo via EML1 (P4)', v: '−33% to −39% vs. direct' },
+      { k: 'LEO → EML1 Transfer', v: '~3.80 km/s (Direct · 4–5 d)' },
       { k: 'South Pole ↔ EML1', v: '~2.55 km/s each way' },
-      { k: 'ISRU LOX Method', v: 'Open Trade (Regolith / Ice)' },
     ],
     highlights: [
+      { color: 'emerald', text: 'Phase 3/4 cargo stages through EML1 (lunar LOX pays descent, saving 11–39% Earth prop).' },
       { color: 'cyan', text: 'Lunar LOX exported UP from the South Pole → EML1 (78% of methalox mass).' },
       { color: 'amber', text: 'Earth LCH4 routed LEO Depot B → EML1 → South Pole (−45% launches vs. direct).' },
-      { color: 'violet', text: 'EML1 hosts optical/RF comm relay & lunar PNT beacon with continuous polar sightlines.' },
     ],
   },
   leo: {

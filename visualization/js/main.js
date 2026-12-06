@@ -243,17 +243,61 @@ function buildCislunarStage(tex, mats) {
   stage.add(moonGroup);
   clickTargets.push(moonMesh);
 
-  // Clickable miniature 3D depot markers
-  const leoPivot = new THREE.Group();
-  const leoMarkerA = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.72, 6, 12), mats.loxBand);
-  leoMarkerA.rotation.z = Math.PI / 2;
-  leoMarkerA.userData.clickView = 'leo';
-  const leoMarkerB = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.72, 6, 12), mats.ch4Band);
-  leoMarkerB.rotation.z = Math.PI / 2;
-  leoMarkerB.userData.clickView = 'leo';
-  leoPivot.add(leoMarkerA, leoMarkerB);
-  stage.add(leoPivot);
-  clickTargets.push(leoMarkerA, leoMarkerB);
+  // Prominent clickable Dual LEO Depot Node (mirrors EML1 node visibility!)
+  const leoNode = new THREE.Group();
+  const buildMiniDepot = (bandMat, zOff) => {
+    const dg = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.78, 6, 12), mats.steel);
+    hull.rotation.z = Math.PI / 2;
+    hull.userData.clickView = 'leo';
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.172, 0.172, 0.24, 14), bandMat);
+    band.rotation.z = Math.PI / 2;
+    band.userData.clickView = 'leo';
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 0.92), mats.solar);
+    wing.position.x = 0.28;
+    wing.userData.clickView = 'leo';
+    const rad = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.56, 0.03), mats.radiator);
+    rad.position.x = -0.15;
+    rad.userData.clickView = 'leo';
+    dg.add(hull, band, wing, rad);
+    dg.position.z = zOff;
+    clickTargets.push(hull, band, wing, rad);
+    return dg;
+  };
+  const leoMarkerA = buildMiniDepot(mats.loxBand, 0.34);
+  const leoMarkerB = buildMiniDepot(mats.ch4Band, -0.34);
+  const leoRingHalo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.86, 0.035, 8, 28),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 })
+  );
+  leoRingHalo.rotation.y = Math.PI / 2;
+  const leoHit = new THREE.Mesh(
+    new THREE.SphereGeometry(1.3, 10, 10),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  leoHit.userData.clickView = 'leo';
+  leoNode.add(leoMarkerA, leoMarkerB, leoRingHalo, leoHit);
+  stage.add(leoNode);
+  clickTargets.push(leoHit);
+
+  // Subtle glowing launchpad beacon on Earth's surface (Starbase/KSC latitude)
+  const earthPadBeacon = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 10, 10),
+    new THREE.MeshBasicMaterial({ color: 0x67e8f9 })
+  );
+  stage.add(earthPadBeacon);
+
+  const leoGlow = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: mats.glowCyan,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      opacity: 0.46,
+      depthWrite: false,
+    })
+  );
+  leoGlow.scale.setScalar(3.9);
+  stage.add(leoGlow);
 
   const eml1Marker = new THREE.Group();
   const emArm1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.65, 6, 10), mats.steel);
@@ -297,15 +341,28 @@ function buildCislunarStage(tex, mats) {
     });
     return ship;
   };
-  const shipLeoEml1  = tagShip(createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.14 }), 'ch4_direct');
-  const shipAeroRet  = tagShip(createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.14 }), 'aero_return');
-  const shipLunarUp  = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.13 }), 'lox_up');
-  const shipLunarDn  = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.13 }), 'ch4_down');
-  const shipDirect   = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.14 }), 'direct_mode_a');
-  const shipCargoRet = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.14 }), 'cargo_return');
-  const shipP2Ch4    = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.13 }), 'p2_ch4_direct');
-  stage.add(shipLeoEml1, shipAeroRet, shipLunarUp, shipLunarDn, shipDirect, shipCargoRet, shipP2Ch4);
-  const fleetShips = [shipLeoEml1, shipAeroRet, shipLunarUp, shipLunarDn, shipDirect, shipCargoRet, shipP2Ch4];
+  const shipEarthTankerUp    = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.10 }), 'earth_tanker_up');
+  const shipEarthCargoUp     = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.10 }), 'earth_cargo_up');
+  const shipEarthTankerRet   = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.095 }), 'earth_tanker_ret');
+  const shipLeoEml1          = tagShip(createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.14 }), 'ch4_direct');
+  const shipAeroRet          = tagShip(createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.14 }), 'aero_return');
+  const shipCargoLeoEml1     = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.14 }), 'cargo_leo_eml1');
+  const shipCargoEml1Pole    = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.13 }), 'cargo_eml1_pole');
+  const shipCargoPoleEml1Ret = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.125 }), 'cargo_pole_eml1_ret');
+  const shipCargoEml1Earth   = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.135 }), 'cargo_eml1_earth_ret');
+  const shipLunarUp          = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.13 }), 'lox_up');
+  const shipLunarDn          = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.13 }), 'ch4_down');
+  const shipDirect           = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.14 }), 'direct_mode_a');
+  const shipCargoRet         = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.14 }), 'cargo_return');
+  const shipP2Ch4            = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.13 }), 'p2_ch4_direct');
+  const fleetShips = [
+    shipEarthTankerUp, shipEarthCargoUp, shipEarthTankerRet,
+    shipLeoEml1, shipAeroRet,
+    shipCargoLeoEml1, shipCargoEml1Pole, shipCargoPoleEml1Ret, shipCargoEml1Earth,
+    shipLunarUp, shipLunarDn,
+    shipDirect, shipCargoRet, shipP2Ch4,
+  ];
+  stage.add(...fleetShips);
 
   // Phase 4 mass-driver stream canisters
   const mdStream = [];
@@ -377,29 +434,41 @@ function buildCislunarStage(tex, mats) {
     hoveredRouteKey = null;
 
     // Exact 84.9% EML1 fraction (326,400 / 384,400 km)
-    const eX = isTrueScale ? -60.0 : -22.5;
-    const mX = isTrueScale ? 60.4 : 23.5;
-    const eR = isTrueScale ? 2.0 : 6.1;
-    const mR = isTrueScale ? 0.545 : 2.35;
+    const eX = isTrueScale ? -60.0 : -24.5;
+    const mX = isTrueScale ? 60.4 : 24.5;
+    const eR = isTrueScale ? 2.0 : 5.7;
+    const mR = isTrueScale ? 0.545 : 2.3;
     const span = mX - eX;
     const eml1X = eX + span * 0.849;
-    const leoR = isTrueScale ? eR * 1.18 : eR * 1.22;
-    const tubeR = isTrueScale ? 0.085 : 0.095;
+    // Slightly expanded visual LEO ring so the LEO Depot Node & Earth launch routes read clearly!
+    const leoR = isTrueScale ? eR * 2.15 : eR * 1.62;
+    const tubeR = isTrueScale ? 0.085 : 0.092;
 
     earthGroup.position.set(eX, 0, 0);
     earthGroup.scale.setScalar(eR);
     moonGroup.position.set(mX, 0, 0);
     moonGroup.scale.setScalar(mR);
 
-    leoPivot.position.set(eX, 0, 0);
-    leoMarkerA.position.set(leoR, 0, 0);
-    leoMarkerB.position.set(leoR * Math.cos(0.45), 0, leoR * Math.sin(0.45));
-    const mScale = isTrueScale ? 1.15 : 1.0;
-    leoMarkerA.scale.setScalar(mScale);
-    leoMarkerB.scale.setScalar(mScale);
+    // Station the Dual LEO Depot Node prominently on the sunlit Moon-facing side of the 28.5° LEO ring
+    const leoAng = 0.0;
+    const leoInc = THREE.MathUtils.degToRad(28.5);
+    const leoNodePt = new THREE.Vector3(
+      eX + Math.cos(leoAng) * leoR,
+      Math.sin(leoAng) * leoR * Math.sin(leoInc) + (isTrueScale ? 0.45 : 0.65),
+      Math.sin(leoAng) * leoR * Math.cos(leoInc)
+    );
+    leoNode.position.copy(leoNodePt);
+    leoNode.scale.setScalar(isTrueScale ? 1.35 : 1.15);
+    leoGlow.position.copy(leoNodePt);
+    leoGlow.scale.setScalar(isTrueScale ? 4.4 : 3.9);
+
+    // Earth launch/landing site point (Starbase/KSC ~27°N on sunlit eastern limb facing LEO node)
+    const earthPadPt = new THREE.Vector3(eX + eR * 0.89, eR * 0.42, eR * 0.16);
+    earthPadBeacon.position.copy(earthPadPt);
+    earthPadBeacon.scale.setScalar(isTrueScale ? 0.85 : 1.0);
 
     eml1Marker.position.set(eml1X, 0, 0);
-    eml1Marker.scale.setScalar(isTrueScale ? 1.35 : 1.05);
+    eml1Marker.scale.setScalar(isTrueScale ? 1.35 : 1.08);
     eml1Glow.position.set(eml1X, 0, 0);
 
     // Lunar South Pole sunlit rim (~89°S on nearside edge for continuous EML1 line of sight)
@@ -476,68 +545,129 @@ function buildCislunarStage(tex, mats) {
     const flowsGroup = new THREE.Group();
     dynamicGroup.add(flowsGroup);
 
-    const leoDepPt = new THREE.Vector3(eX + leoR * 0.9, leoR * 0.32, leoR * 0.28);
+    const leoDepPt = leoNodePt.clone();
     const eml1Pt = new THREE.Vector3(eml1X, 0, 0);
     const gapEM = mX - eml1X;
+    const gapEL = leoNodePt.x - earthPadPt.x;
 
-    // 1. LEO Depot B -> EML1 LCH4 (Direct 4–5 d, ~3.80 km/s)
+    // 0a. Earth Surface -> LEO Depot: Propellant Tanker launches (Cyan, high cadence, all phases!)
+    const curveEarthTankerUp = new THREE.CatmullRomCurve3([
+      earthPadPt.clone(),
+      new THREE.Vector3(earthPadPt.x + gapEL * 0.45, earthPadPt.y + eR * 0.28, -eR * 0.28),
+      leoDepPt.clone(),
+    ]);
+    const arcEarthTankerUp = addTube(flowsGroup, curveEarthTankerUp, tubeR * 0.92, 0x38bdf8, 0.55, 2.0, 0.42, 48, 'earth_tanker_up');
+
+    // 0b. Earth Surface -> LEO Depot: Cargo Starship launch (GREEN, Phases 2–4!)
+    const curveEarthCargoUp = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(eX + eR * 0.87, eR * 0.24, eR * 0.44),
+      new THREE.Vector3(earthPadPt.x + gapEL * 0.48, eR * 0.16, eR * 0.56),
+      leoDepPt.clone(),
+    ]);
+    const arcEarthCargoUp = addTube(flowsGroup, curveEarthCargoUp, tubeR * 0.96, 0x22c55e, 0.42, 2.0, 0.42, 48, 'earth_cargo_up');
+
+    // 0c. LEO Depot -> Earth Surface: Empty Tanker reentry return (GREY, all phases!)
+    const curveEarthTankerRet = new THREE.CatmullRomCurve3([
+      leoDepPt.clone(),
+      new THREE.Vector3(earthPadPt.x + gapEL * 0.5, -eR * 0.28, eR * 0.36),
+      new THREE.Vector3(eX + eR * 0.92, -eR * 0.25, eR * 0.28),
+    ]);
+    const arcEarthTankerRet = addTube(flowsGroup, curveEarthTankerRet, tubeR * 0.78, 0x94a3b8, 0.48, 2.0, 0.32, 48, 'earth_tanker_ret');
+
+    // 1. LEO Depot B -> EML1 LCH4 (AMBER — Direct 4–5 d, ~3.80 km/s)
     const curveCh4Direct = new THREE.CatmullRomCurve3([
       leoDepPt.clone(),
-      new THREE.Vector3(eX + span * 0.35, span * 0.11, span * 0.14),
-      new THREE.Vector3(eX + span * 0.65, span * 0.07, span * 0.09),
+      new THREE.Vector3(leoDepPt.x + (eml1X - leoDepPt.x) * 0.35, span * 0.125, span * 0.08),
+      new THREE.Vector3(leoDepPt.x + (eml1X - leoDepPt.x) * 0.7, span * 0.09, span * 0.06),
       eml1Pt.clone(),
     ]);
-    const arcCh4Direct = addTube(flowsGroup, curveCh4Direct, tubeR * 1.08, 0xf59e0b, 0.24, 3.0, 0.32, 96, 'ch4_direct');
+    const arcCh4Direct = addTube(flowsGroup, curveCh4Direct, tubeR * 1.06, 0xf59e0b, 0.24, 3.0, 0.34, 96, 'ch4_direct');
 
-    // 2. EML1 -> Earth Skip-Pass Aerocapture return (GREY — empty methane tanker return!)
-    const aeroPerigee = new THREE.Vector3(eX - eR * 1.05, -eR * 0.18, -eR * 0.12);
+    // 2. EML1 -> LEO Depot B Skip-Pass Aerocapture return (GREY — empty methane tanker return!)
+    const aeroPerigee = new THREE.Vector3(eX - eR * 1.08, -eR * 0.15, -eR * 0.18);
     const curveAeroRet = new THREE.CatmullRomCurve3([
       eml1Pt.clone(),
-      new THREE.Vector3(eX + span * 0.46, -span * 0.06, -span * 0.18),
-      new THREE.Vector3(eX + span * 0.08, -eR * 0.65, -eR * 1.35),
+      new THREE.Vector3(eX + span * 0.52, span * 0.04, -span * 0.18),
+      new THREE.Vector3(eX + span * 0.09, -eR * 0.4, -eR * 1.38),
       aeroPerigee.clone(),
-      new THREE.Vector3(eX + eR * 0.45, eR * 0.18, leoR * 1.02),
+      new THREE.Vector3(eX + eR * 0.42, eR * 0.18, leoR * 1.02),
       leoDepPt.clone(),
     ]);
-    const arcAeroRet = addTube(flowsGroup, curveAeroRet, tubeR * 0.88, 0x94a3b8, 0.22, 2.0, 0.28, 128, 'aero_return');
+    const arcAeroRet = addTube(flowsGroup, curveAeroRet, tubeR * 0.85, 0x94a3b8, 0.22, 2.0, 0.27, 128, 'aero_return');
 
-    // 3. Lunar South Pole -> EML1 LOX Export Shuttle (Cyan UP, arcs cleanly clear of southern limb!)
+    // 2b. Phase 3/4 EML1-Staged Cargo Leg 1: LEO Depot A -> EML1 (GREEN — saves 11–39% LEO prop!)
+    const curveCargoLeoEml1 = new THREE.CatmullRomCurve3([
+      leoDepPt.clone(),
+      new THREE.Vector3(leoDepPt.x + (eml1X - leoDepPt.x) * 0.34, -span * 0.055, span * 0.11),
+      new THREE.Vector3(leoDepPt.x + (eml1X - leoDepPt.x) * 0.68, -span * 0.045, span * 0.09),
+      eml1Pt.clone(),
+    ]);
+    const arcCargoLeoEml1 = addTube(flowsGroup, curveCargoLeoEml1, tubeR * 1.12, 0x22c55e, 0.21, 3.0, 0.35, 96, 'cargo_leo_eml1');
+
+    // 2c. Phase 3/4 EML1-Staged Cargo Leg 2: EML1 -> Lunar South Pole (GREEN — fueled by lunar LOX!)
+    const curveCargoEml1Pole = new THREE.CatmullRomCurve3([
+      eml1Pt.clone(),
+      new THREE.Vector3(eml1X + gapEM * 0.32, -mR * 0.72, gapEM * 0.42),
+      new THREE.Vector3(mX - mR * 0.85, -mR * 1.55, gapEM * 0.34),
+      surfPos.clone(),
+    ]);
+    const arcCargoEml1Pole = addTube(flowsGroup, curveCargoEml1Pole, tubeR * 1.12, 0x22c55e, 0.36, 2.0, 0.38, 64, 'cargo_eml1_pole');
+
+    // 2d. Phase 3/4 Empty Cargo Return Leg 1: South Pole -> EML1 (GREY — ascends to EML1 hub)
+    const curveCargoPoleEml1Ret = new THREE.CatmullRomCurve3([
+      surfPos.clone(),
+      new THREE.Vector3(mX - mR * 1.05, -mR * 1.82, -gapEM * 0.38),
+      new THREE.Vector3(eml1X + gapEM * 0.32, -mR * 1.02, -gapEM * 0.36),
+      eml1Pt.clone(),
+    ]);
+    const arcCargoPoleEml1Ret = addTube(flowsGroup, curveCargoPoleEml1Ret, tubeR * 0.86, 0x94a3b8, 0.34, 2.0, 0.29, 64, 'cargo_pole_eml1_ret');
+
+    // 2e. Phase 3/4 Empty Cargo Return Leg 2: EML1 -> Earth direct entry (GREY — 0.68 km/s TEI!)
+    const curveCargoEml1Earth = new THREE.CatmullRomCurve3([
+      eml1Pt.clone(),
+      new THREE.Vector3(eX + span * 0.64, -span * 0.145, span * 0.22),
+      new THREE.Vector3(eX + span * 0.28, -span * 0.135, span * 0.21),
+      new THREE.Vector3(eX + eR * 0.76, -eR * 0.44, eR * 0.56),
+    ]);
+    const arcCargoEml1Earth = addTube(flowsGroup, curveCargoEml1Earth, tubeR * 0.86, 0x94a3b8, 0.2, 2.0, 0.27, 108, 'cargo_eml1_earth_ret');
+
+    // 3. Lunar South Pole -> EML1 LOX Export Shuttle (CYAN UP)
     const curveLoxUp = new THREE.CatmullRomCurve3([
       surfPos.clone(),
-      new THREE.Vector3(mX - mR * 1.15, -mR * 1.42, -gapEM * 0.22),
-      new THREE.Vector3(eml1X + gapEM * 0.38, -mR * 0.55, -gapEM * 0.24),
+      new THREE.Vector3(mX - mR * 1.15, -mR * 1.38, -gapEM * 0.14),
+      new THREE.Vector3(eml1X + gapEM * 0.38, -mR * 0.45, -gapEM * 0.14),
       eml1Pt.clone(),
     ]);
     const arcLoxUp = addTube(flowsGroup, curveLoxUp, tubeR * 1.25, 0x38bdf8, 0.42, 2.0, 0.38, 64, 'lox_up');
 
-    // 4. EML1 -> Lunar South Pole LCH4 Replenishment (Amber DOWN, −45% Earth launches)
+    // 4. EML1 -> Lunar South Pole LCH4 Replenishment (AMBER DOWN, −45% Earth launches)
     const curveCh4Dn = new THREE.CatmullRomCurve3([
       eml1Pt.clone(),
-      new THREE.Vector3(eml1X + gapEM * 0.35, -mR * 0.95, gapEM * 0.26),
-      new THREE.Vector3(mX - mR * 0.95, -mR * 1.65, gapEM * 0.18),
+      new THREE.Vector3(eml1X + gapEM * 0.38, -mR * 0.55, gapEM * 0.16),
+      new THREE.Vector3(mX - mR * 1.05, -mR * 1.35, gapEM * 0.12),
       surfPos.clone(),
     ]);
-    const arcCh4Dn = addTube(flowsGroup, curveCh4Dn, tubeR * 1.1, 0xf59e0b, 0.38, 2.0, 0.34, 64, 'ch4_down');
+    const arcCh4Dn = addTube(flowsGroup, curveCh4Dn, tubeR * 1.08, 0xf59e0b, 0.38, 2.0, 0.34, 64, 'ch4_down');
 
-    // 5. Mode A: Direct LEO -> Lunar South Pole Heavy Cargo (GREEN — loaded cargo flight!)
+    // 5. Phase 2 ONLY: Direct LEO -> Lunar South Pole Heavy Cargo (GREEN — before EML1 is built!)
     const curveDirect = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(eX + leoR * 0.8, -leoR * 0.45, -leoR * 0.35),
-      new THREE.Vector3(eX + span * 0.44, -span * 0.17, -span * 0.14),
-      new THREE.Vector3(eX + span * 0.82, -span * 0.16, -span * 0.06),
+      leoDepPt.clone(),
+      new THREE.Vector3(eX + span * 0.46, -span * 0.15, -span * 0.14),
+      new THREE.Vector3(eX + span * 0.82, -span * 0.15, -span * 0.06),
       new THREE.Vector3(mX - mR * 1.25, -mR * 1.65, 0.04),
       surfPos.clone(),
     ]);
-    const arcDirect = addTube(flowsGroup, curveDirect, tubeR * 1.04, 0x22c55e, 0.2, 3.0, 0.3, 96, 'direct_mode_a');
+    const arcDirect = addTube(flowsGroup, curveDirect, tubeR * 1.04, 0x22c55e, 0.2, 3.0, 0.32, 96, 'direct_mode_a');
 
-    // 5b. Mode A: Lunar South Pole -> Earth Cargo Ship Return (GREY — empty return to Earth entry!)
+    // 5b. Phase 2 ONLY: Lunar South Pole -> Earth Direct Cargo Return (GREY)
     const curveCargoRet = new THREE.CatmullRomCurve3([
       surfPos.clone(),
       new THREE.Vector3(mX - mR * 1.2, -mR * 1.9, span * 0.14),
-      new THREE.Vector3(eX + span * 0.68, -span * 0.22, span * 0.24),
-      new THREE.Vector3(eX + span * 0.26, -span * 0.18, span * 0.2),
+      new THREE.Vector3(eX + span * 0.68, -span * 0.21, span * 0.24),
+      new THREE.Vector3(eX + span * 0.26, -span * 0.17, span * 0.2),
       new THREE.Vector3(eX + eR * 0.72, -eR * 0.36, eR * 0.68),
     ]);
-    const arcCargoRet = addTube(flowsGroup, curveCargoRet, tubeR * 0.86, 0x94a3b8, 0.19, 2.0, 0.26, 112, 'cargo_return');
+    const arcCargoRet = addTube(flowsGroup, curveCargoRet, tubeR * 0.86, 0x94a3b8, 0.19, 2.0, 0.27, 112, 'cargo_return');
 
     // 6. Phase 2 temporary direct LEO -> Lunar South Pole LCH4 tanker (~9.1 t/t)
     const curveP2Ch4 = new THREE.CatmullRomCurve3([
@@ -644,19 +774,43 @@ function buildCislunarStage(tex, mats) {
     saddleRing.rotation.x = -Math.PI / 2;
     saddleRing.position.set(eml1X, saddleY + 0.08, 0);
     gravityGroup.add(saddlePin, saddleRing);
+
+    // Matching dashed vertical pin from the Dual LEO Depot node down into Earth's deep gravity well!
+    const leoWellY = potToY(evalOmega(leoNodePt.x, leoNodePt.z));
+    const leoPin = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(leoNodePt.x, leoWellY, leoNodePt.z),
+        leoNodePt.clone(),
+      ]),
+      new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 0.45, gapSize: 0.3, transparent: true, opacity: 0.58 })
+    );
+    leoPin.computeLineDistances();
+    const leoWellRing = new THREE.Mesh(
+      new THREE.RingGeometry(isTrueScale ? 0.5 : 0.38, isTrueScale ? 0.82 : 0.64, 28),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.68, side: THREE.DoubleSide })
+    );
+    leoWellRing.rotation.x = -Math.PI / 2;
+    leoWellRing.position.set(leoNodePt.x, leoWellY + 0.08, leoNodePt.z);
+    gravityGroup.add(leoPin, leoWellRing);
     dynamicGroup.add(gravityGroup);
 
     const labels = [
-      { pos: new THREE.Vector3(eX, eR + 2.2, 0), text: 'Dual LEO Depots', sub: '2× 2,300 t · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo' },
-      { pos: new THREE.Vector3(eml1X, hRy + 1.3, 0), text: 'EML1 Spin-Settled Depot', sub: '~58,000 km lunar alt. · Click to inspect', color: '#38bdf8', clickView: 'eml1', phaseMin: 3 },
+      { pos: new THREE.Vector3(leoNodePt.x, leoNodePt.y + 3.4, leoNodePt.z), text: 'Dual LEO Depots', sub: '2× 2,300 t · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo' },
+      { pos: new THREE.Vector3(eml1X, hRy + 1.4, 0), text: 'EML1 Spin-Settled Depot', sub: '~58,000 km lunar alt. · Click to inspect', color: '#38bdf8', clickView: 'eml1', phaseMin: 3 },
       { pos: new THREE.Vector3(mX, -mR - 3.9, 0), text: 'Lunar South Pole Depot', sub: '~89°S sunlit rim · Click to inspect', color: '#10b981', clickView: 'surface', phaseMin: 2 },
     ];
 
     geomState = {
       eX, mX, eR, mR, eml1X, leoR, isTrueScale,
       leoRingGroup, leoRingB, haloGroup, haloLineMat, flowsGroup, commsGroup, gravityGroup, gravityMat,
-      arcCh4Direct, arcAeroRet, arcLoxUp, arcCh4Dn, arcDirect, arcCargoRet, arcP2Ch4, arcMD, mdMat,
-      curveCh4Direct, curveAeroRet, curveLoxUp, curveCh4Dn, curveDirect, curveCargoRet, curveP2Ch4, curveMD,
+      arcEarthTankerUp, arcEarthCargoUp, arcEarthTankerRet,
+      arcCh4Direct, arcAeroRet,
+      arcCargoLeoEml1, arcCargoEml1Pole, arcCargoPoleEml1Ret, arcCargoEml1Earth,
+      arcLoxUp, arcCh4Dn, arcDirect, arcCargoRet, arcP2Ch4, arcMD, mdMat,
+      curveEarthTankerUp, curveEarthCargoUp, curveEarthTankerRet,
+      curveCh4Direct, curveAeroRet,
+      curveCargoLeoEml1, curveCargoEml1Pole, curveCargoPoleEml1Ret, curveCargoEml1Earth,
+      curveLoxUp, curveCh4Dn, curveDirect, curveCargoRet, curveP2Ch4, curveMD,
       labels,
     };
   }
@@ -706,20 +860,38 @@ function buildCislunarStage(tex, mats) {
       geomState.commsGroup.visible = st.showComms && p >= 3;
       geomState.gravityGroup.visible = st.showGravity;
 
+      geomState.arcEarthTankerUp.visible = true;
+      geomState.arcEarthTankerRet.visible = true;
+      geomState.arcEarthCargoUp.visible = p >= 2;
+
+      // Phase 2 only: direct LEO <-> South Pole flights before EML1 is built
       geomState.arcP2Ch4.visible = p === 2;
-      geomState.arcDirect.visible = p >= 2;
-      geomState.arcCargoRet.visible = p >= 2;
+      geomState.arcDirect.visible = p === 2;
+      geomState.arcCargoRet.visible = p === 2;
+
+      // Phase 3 & 4: mature EML1-staged cargo & propellant network!
       geomState.arcCh4Direct.visible = p >= 3;
       geomState.arcAeroRet.visible = p >= 3 && st.useAero;
+      geomState.arcCargoLeoEml1.visible = p >= 3;
+      geomState.arcCargoEml1Pole.visible = p >= 3;
+      geomState.arcCargoPoleEml1Ret.visible = p >= 3;
+      geomState.arcCargoEml1Earth.visible = p >= 3;
       geomState.arcLoxUp.visible = p >= 3;
       geomState.arcCh4Dn.visible = p >= 3;
       geomState.arcMD.visible = p >= 4;
 
+      shipEarthTankerUp.visible = showFlows;
+      shipEarthTankerRet.visible = showFlows;
+      shipEarthCargoUp.visible = showFlows && p >= 2;
       shipP2Ch4.visible = showFlows && p === 2;
-      shipDirect.visible = showFlows && p >= 2;
-      shipCargoRet.visible = showFlows && p >= 2;
+      shipDirect.visible = showFlows && p === 2;
+      shipCargoRet.visible = showFlows && p === 2;
       shipLeoEml1.visible = showFlows && p >= 3;
       shipAeroRet.visible = showFlows && p >= 3 && st.useAero;
+      shipCargoLeoEml1.visible = showFlows && p >= 3;
+      shipCargoEml1Pole.visible = showFlows && p >= 3;
+      shipCargoPoleEml1Ret.visible = showFlows && p >= 3;
+      shipCargoEml1Earth.visible = showFlows && p >= 3;
       shipLunarUp.visible = showFlows && p >= 3;
       shipLunarDn.visible = showFlows && p >= 3;
       mdStream.forEach((m) => (m.visible = showFlows && p >= 4));
@@ -729,18 +901,18 @@ function buildCislunarStage(tex, mats) {
       earthClouds.rotation.y += dt * 0.082;
       earthMat.uniforms.uCloudOffset.value = wrap01((earthClouds.rotation.y - earthMesh.rotation.y) / (Math.PI * 2));
 
-      leoPivot.rotation.order = 'YXZ';
-      leoPivot.rotation.x = THREE.MathUtils.degToRad(28.5);
-      leoPivot.rotation.y = t * 0.55;
-
+      // Gentle station shimmer on the Dual LEO Depot node + continuous spin on EML1 node
+      leoRingHalo.rotation.z -= dt * 0.45;
       eml1Marker.rotation.z += dt * 0.7;
 
       flowMats.forEach((m) => (m.uniforms.uTime.value = t));
       if (geomState.gravityMat) geomState.gravityMat.uniforms.uTime.value = t;
 
-      if (shipLeoEml1.visible) {
-        placeOnCurve(shipLeoEml1, geomState.curveCh4Direct, t * 0.11);
-      }
+      if (shipEarthTankerUp.visible) placeOnCurve(shipEarthTankerUp, geomState.curveEarthTankerUp, t * 0.42);
+      if (shipEarthCargoUp.visible) placeOnCurve(shipEarthCargoUp, geomState.curveEarthCargoUp, t * 0.34 + 0.35);
+      if (shipEarthTankerRet.visible) placeOnCurve(shipEarthTankerRet, geomState.curveEarthTankerRet, t * 0.42 + 0.6);
+
+      if (shipLeoEml1.visible) placeOnCurve(shipLeoEml1, geomState.curveCh4Direct, t * 0.11);
       if (shipAeroRet.visible) {
         const u = wrap01(t * 0.11 + 0.5);
         placeOnCurve(shipAeroRet, geomState.curveAeroRet, u);
@@ -751,6 +923,10 @@ function buildCislunarStage(tex, mats) {
           shipAeroRet.userData.plasmaMat.uniforms.uIntensity.value = pInt * pInt;
         }
       }
+      if (shipCargoLeoEml1.visible) placeOnCurve(shipCargoLeoEml1, geomState.curveCargoLeoEml1, t * 0.105 + 0.25);
+      if (shipCargoEml1Pole.visible) placeOnCurve(shipCargoEml1Pole, geomState.curveCargoEml1Pole, t * 0.21 + 0.15);
+      if (shipCargoPoleEml1Ret.visible) placeOnCurve(shipCargoPoleEml1Ret, geomState.curveCargoPoleEml1Ret, t * 0.21 + 0.65);
+      if (shipCargoEml1Earth.visible) placeOnCurve(shipCargoEml1Earth, geomState.curveCargoEml1Earth, t * 0.10 + 0.72);
       if (shipLunarUp.visible) placeOnCurve(shipLunarUp, geomState.curveLoxUp, t * 0.22);
       if (shipLunarDn.visible) placeOnCurve(shipLunarDn, geomState.curveCh4Dn, t * 0.22 + 0.5);
       if (shipDirect.visible) placeOnCurve(shipDirect, geomState.curveDirect, t * 0.095 + 0.2);
