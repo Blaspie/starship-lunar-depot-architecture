@@ -53,11 +53,11 @@
 
   <!-- Color Legend Pill (Bottom-Left) -->
   <div id="legend-bar" class="hud-el glass">
+    <span class="leg-item"><i style="background:#a855f7"></i>Methalox</span>
     <span class="leg-item"><i style="background:#38bdf8"></i>LOX (90.2 K)</span>
-    <span class="leg-item"><i style="background:#f59e0b"></i>LCH4 (111 K)</span>
+    <span class="leg-item"><i style="background:#f59e0b"></i>Methane (111 K)</span>
     <span class="leg-item"><i style="background:#22c55e"></i>Cargo / Reserve</span>
     <span class="leg-item"><i style="background:#94a3b8"></i>Empty Return</span>
-    <span class="leg-item"><i style="background:#a78bfa"></i>Comms / PNT</span>
   </div>
 
   <!-- Right Collapsible Inspector Drawer -->
@@ -82,23 +82,20 @@
       <button id="tog-flows" class="tog-btn active" title="Toggle trajectory arcs">
         <span class="tog-dot"></span>Flow Arcs
       </button>
-      <button id="tog-comms" class="tog-btn active" title="EML1 Optical/RF relay & PNT">
-        <span class="tog-dot violet"></span>Comms / PNT
-      </button>
       <button id="tog-aero" class="tog-btn active" title="Skip-pass Earth aerocapture (~10.8 km/s) back to LEO Depot B">
         <span class="tog-dot slate"></span>Aerocapture
       </button>
       <button id="tog-labels" class="tog-btn active" title="Shortcut: L">
         <span class="tog-dot"></span>3D Callouts
       </button>
-      <button id="tog-raan" class="tog-btn" title="Show Dual-RAAN LEO depot plane option">
-        <span class="tog-dot"></span>Dual RAAN
-      </button>
-      <button id="tog-gravity" class="tog-btn active" title="Shortcut: G — Toggle 3D CR3BP Gravity-Potential Contour Mesh">
+      <button id="tog-gravity" class="tog-btn active" title="Shortcut: G — Toggle 3D Earth–Moon Gravity-Potential Contour Mesh">
         <span class="tog-dot"></span>Gravity Well
       </button>
-      <button id="tog-bloom" class="tog-btn active" title="Shortcut: B — Toggle Selective HDR Bloom">
-        <span class="tog-dot emerald"></span>HDR Bloom
+      <button id="tog-bloom" class="tog-btn active" title="Shortcut: B — Toggle Selective Bloom Glow">
+        <span class="tog-dot emerald"></span>Bloom Glow
+      </button>
+      <button id="tog-raan" class="tog-btn span-2" title="Show optional second inclined LEO orbital plane">
+        <span class="tog-dot"></span>Dual LEO Orbital Plane
       </button>
     </div>
 

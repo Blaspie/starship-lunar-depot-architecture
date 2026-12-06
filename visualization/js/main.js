@@ -550,13 +550,13 @@ function buildCislunarStage(tex, mats) {
     const gapEM = mX - eml1X;
     const gapEL = leoNodePt.x - earthPadPt.x;
 
-    // 0a. Earth Surface -> LEO Depot: Propellant Tanker launches (Cyan, high cadence, all phases!)
+    // 0a. Earth Surface -> LEO Depot: Methalox (LOX + Methane) Tanker launches (PURPLE, all phases!)
     const curveEarthTankerUp = new THREE.CatmullRomCurve3([
       earthPadPt.clone(),
-      new THREE.Vector3(earthPadPt.x + gapEL * 0.45, earthPadPt.y + eR * 0.28, -eR * 0.28),
+      new THREE.Vector3(earthPadPt.x + gapEL * 0.45, earthPadPt.y + eR * 0.30, -eR * 0.28),
       leoDepPt.clone(),
     ]);
-    const arcEarthTankerUp = addTube(flowsGroup, curveEarthTankerUp, tubeR * 0.92, 0x38bdf8, 0.55, 2.0, 0.42, 48, 'earth_tanker_up');
+    const arcEarthTankerUp = addTube(flowsGroup, curveEarthTankerUp, tubeR * 1.0, 0xa855f7, 0.55, 2.0, 0.46, 48, 'earth_tanker_up');
 
     // 0b. Earth Surface -> LEO Depot: Cargo Starship launch (GREEN, Phases 2–4!)
     const curveEarthCargoUp = new THREE.CatmullRomCurve3([
@@ -584,16 +584,22 @@ function buildCislunarStage(tex, mats) {
     const arcCh4Direct = addTube(flowsGroup, curveCh4Direct, tubeR * 1.06, 0xf59e0b, 0.24, 3.0, 0.34, 96, 'ch4_direct');
 
     // 2. EML1 -> LEO Depot B Skip-Pass Aerocapture return (GREY — empty methane tanker return!)
-    const aeroPerigee = new THREE.Vector3(eX - eR * 1.08, -eR * 0.15, -eR * 0.18);
+    // Multi-point grazing arc around Earth's upper atmosphere shell (r_min >= 1.10 * eR; clears surface & clouds!)
+    const rSkip = eR * 1.12;
+    const deg = THREE.MathUtils.degToRad;
     const curveAeroRet = new THREE.CatmullRomCurve3([
       eml1Pt.clone(),
-      new THREE.Vector3(eX + span * 0.52, span * 0.04, -span * 0.18),
-      new THREE.Vector3(eX + span * 0.09, -eR * 0.4, -eR * 1.38),
-      aeroPerigee.clone(),
-      new THREE.Vector3(eX + eR * 0.42, eR * 0.18, leoR * 1.02),
+      new THREE.Vector3(eX + span * 0.52, span * 0.04, -span * 0.16),
+      new THREE.Vector3(eX + eR * 1.45, -eR * 0.05, -eR * 2.05),
+      new THREE.Vector3(eX + Math.cos(deg(-115)) * rSkip * 1.12, -eR * 0.12, Math.sin(deg(-115)) * rSkip * 1.12),
+      new THREE.Vector3(eX + Math.cos(deg(-150)) * rSkip,        -eR * 0.14, Math.sin(deg(-150)) * rSkip),
+      new THREE.Vector3(eX + Math.cos(deg(180))  * rSkip,        -eR * 0.12, 0),
+      new THREE.Vector3(eX + Math.cos(deg(145))  * rSkip,        -eR * 0.05, Math.sin(deg(145))  * rSkip),
+      new THREE.Vector3(eX + Math.cos(deg(105))  * rSkip * 1.18,  eR * 0.08, Math.sin(deg(105))  * rSkip * 1.18),
+      new THREE.Vector3(eX + Math.cos(deg(52))   * leoR * 1.02,   eR * 0.28, Math.sin(deg(52))   * leoR * 1.02),
       leoDepPt.clone(),
-    ]);
-    const arcAeroRet = addTube(flowsGroup, curveAeroRet, tubeR * 0.85, 0x94a3b8, 0.22, 2.0, 0.27, 128, 'aero_return');
+    ], false, 'centripetal');
+    const arcAeroRet = addTube(flowsGroup, curveAeroRet, tubeR * 0.85, 0x94a3b8, 0.22, 2.0, 0.27, 160, 'aero_return');
 
     // 2b. Phase 3/4 EML1-Staged Cargo Leg 1: LEO Depot A -> EML1 (GREEN — saves 11–39% LEO prop!)
     const curveCargoLeoEml1 = new THREE.CatmullRomCurve3([
@@ -693,19 +699,7 @@ function buildCislunarStage(tex, mats) {
     hoverHitTargets.push(mdHit);
     flowsGroup.add(arcMD);
 
-    // 8. EML1 Optical/RF Comms & Lunar PNT Beams (continuous line of sight to South Pole rim!)
-    const commsGroup = new THREE.Group();
-    const makeLine = (a, b, col, op) =>
-      new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints([a, b]),
-        new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op })
-      );
-    commsGroup.add(makeLine(eml1Pt, new THREE.Vector3(eX, 0, 0), 0xa78bfa, 0.36));
-    commsGroup.add(makeLine(eml1Pt, surfPos, 0xa78bfa, 0.48));
-    commsGroup.add(makeLine(eml1Pt, new THREE.Vector3(mX - mR * 0.9, mR * 0.42, 0), 0x818cf8, 0.22));
-    dynamicGroup.add(commsGroup);
-
-    // 9. 3D CR3BP Rotating-Frame Gravity-Potential (Jacobi / Roche) Contour Mesh
+    // 8. 3D Earth–Moon Rotating-Frame Gravity-Potential (Jacobi / Roche) Contour Mesh
     const gravityGroup = new THREE.Group();
     const mu = 0.0121506; // exact Earth–Moon mass ratio (L1 at 84.91% of Earth–Moon span!)
     const gwCenterX = (eX + mX) * 0.5;
@@ -802,7 +796,7 @@ function buildCislunarStage(tex, mats) {
 
     geomState = {
       eX, mX, eR, mR, eml1X, leoR, isTrueScale,
-      leoRingGroup, leoRingB, haloGroup, haloLineMat, flowsGroup, commsGroup, gravityGroup, gravityMat,
+      leoRingGroup, leoRingB, haloGroup, haloLineMat, flowsGroup, gravityGroup, gravityMat,
       arcEarthTankerUp, arcEarthCargoUp, arcEarthTankerRet,
       arcCh4Direct, arcAeroRet,
       arcCargoLeoEml1, arcCargoEml1Pole, arcCargoPoleEml1Ret, arcCargoEml1Earth,
@@ -857,7 +851,6 @@ function buildCislunarStage(tex, mats) {
 
       geomState.flowsGroup.visible = showFlows;
       geomState.leoRingB.visible = st.showDualRaan && p >= 2;
-      geomState.commsGroup.visible = st.showComms && p >= 3;
       geomState.gravityGroup.visible = st.showGravity;
 
       geomState.arcEarthTankerUp.visible = true;
@@ -916,8 +909,13 @@ function buildCislunarStage(tex, mats) {
       if (shipAeroRet.visible) {
         const u = wrap01(t * 0.11 + 0.5);
         placeOnCurve(shipAeroRet, geomState.curveAeroRet, u);
-        const dPer = Math.abs(u - 0.61);
-        const pInt = Math.max(0, 1 - dPer / 0.11);
+        // Flash plasma bow-shock physically when grazing Earth's upper atmosphere!
+        const distEarth = Math.hypot(
+          shipAeroRet.position.x - geomState.eX,
+          shipAeroRet.position.y,
+          shipAeroRet.position.z
+        ) / geomState.eR;
+        const pInt = Math.max(0, Math.min(1, (1.30 - distEarth) / 0.18));
         if (shipAeroRet.userData.plasmaMat) {
           shipAeroRet.userData.plasmaMat.uniforms.uTime.value = t;
           shipAeroRet.userData.plasmaMat.uniforms.uIntensity.value = pInt * pInt;
@@ -982,7 +980,6 @@ async function bootstrap() {
     phase: 3,
     cutaway: false,
     showFlows: true,
-    showComms: true,
     useAero: true,
     showLabels: true,
     showDualRaan: false,
@@ -1126,7 +1123,6 @@ async function bootstrap() {
     stages.leo.userData.setCutaway(state.cutaway);
     stages.leo.userData.setPhase(state.phase);
     stages.eml1.userData.setCutaway(state.cutaway);
-    stages.eml1.userData.setCommsVisible(state.showComms);
     stages.eml1.userData.setPhase(state.phase);
     stages.surface.userData.setCutaway(state.cutaway);
     stages.surface.userData.setPhase(state.phase);
@@ -1251,7 +1247,6 @@ async function bootstrap() {
 
     document.getElementById('tog-cutaway').classList.toggle('active', state.cutaway);
     document.getElementById('tog-flows').classList.toggle('active', state.showFlows);
-    document.getElementById('tog-comms').classList.toggle('active', state.showComms);
     document.getElementById('tog-aero').classList.toggle('active', state.useAero);
     document.getElementById('tog-labels').classList.toggle('active', state.showLabels);
     document.getElementById('tog-raan').classList.toggle('active', state.showDualRaan);
@@ -1280,7 +1275,6 @@ async function bootstrap() {
   }
   bindToggle('tog-cutaway', 'cutaway');
   bindToggle('tog-flows', 'showFlows');
-  bindToggle('tog-comms', 'showComms');
   bindToggle('tog-aero', 'useAero');
   bindToggle('tog-labels', 'showLabels');
   bindToggle('tog-raan', 'showDualRaan');

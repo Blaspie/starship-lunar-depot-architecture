@@ -606,9 +606,9 @@ export function createHeroLEOStage(tex, mats, sunDir) {
 
   // Labels anchor positions in world coords
   const labels = [
-    { pos: new THREE.Vector3(0.2, 3.6, 3.8), text: 'Depot A · Methalox (2,300 t)', sub: '3.55:1 O/F · Standard Methalox', color: '#38bdf8' },
-    { pos: new THREE.Vector3(0.0, 2.0, -4.6), text: 'Depot B · LCH4-Heavy (2,300 t)', sub: 'Stages bulk CH4 for EML1', color: '#f59e0b' },
-    { pos: new THREE.Vector3(10.2, 1.8, -4.6), text: 'Earth Tanker (Docked)', sub: 'NBP cryo transfer active', color: '#e2e8f0' },
+    { pos: new THREE.Vector3(0.2, 3.6, 3.8), text: 'Depot A · Methalox (2,300 t)', sub: '3.55:1 oxidizer-to-fuel ratio', color: '#38bdf8' },
+    { pos: new THREE.Vector3(0.0, 2.0, -4.6), text: 'Depot B · Methane-Heavy (2,300 t)', sub: 'Stages bulk methane for EML1', color: '#f59e0b' },
+    { pos: new THREE.Vector3(10.2, 1.8, -4.6), text: 'Earth Tanker (Docked)', sub: 'Cryogenic transfer active', color: '#e2e8f0' },
     { pos: new THREE.Vector3(0.8, 0.4, 3.8), text: 'Double Common Bulkhead', sub: 'Vacuum-jacketed · 90.2 K / 111 K', color: '#e0f2fe', cutawayOnly: true },
   ];
 
@@ -742,7 +742,7 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
   resGroup.add(resTank, resStripe, resStrut);
   spinner.add(resGroup);
 
-  // Non-rotating Central Axial Hub (De-spun open QD docking port + Comms Relay / PNT Beacon!)
+  // Non-rotating Central Axial Hub (open quick-disconnect docking port)
   const hub = new THREE.Group();
   const axialPort = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 1.6, 24), mats.steelDark);
   axialPort.rotation.x = Math.PI / 2;
@@ -750,48 +750,7 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
   const axialSeal = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.06, 10, 24), mats.reserveBand);
   axialSeal.position.z = 2.45;
   hub.add(axialPort, axialSeal);
-
-  // Optical/RF Communications Relay dish + Lunar PNT Navigation Beacon mast
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 3.2, 8), mats.truss);
-  mast.position.set(0, -3.2, 1.2);
-  const dish = new THREE.Mesh(
-    new THREE.SphereGeometry(0.95, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.38),
-    mats.whitePaint
-  );
-  dish.rotation.x = -Math.PI * 0.55;
-  dish.rotation.z = 0.75;
-  dish.position.set(0, -4.5, 1.2);
-  const pntOrb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.16, 12, 12),
-    new THREE.MeshBasicMaterial({ color: 0xa78bfa })
-  );
-  pntOrb.position.set(0, -4.95, 1.2);
-  hub.add(mast, dish, pntOrb);
   stage.add(hub);
-
-  // Optical/RF comms & PNT link beams to Earth and Moon
-  const commsGroup = new THREE.Group();
-  const makeBeam = (targetPos, color) => {
-    const start = new THREE.Vector3(0, -4.8, 1.2);
-    const dir = targetPos.clone().sub(start);
-    const len = dir.length();
-    const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.045, 0.28, len, 8, 1, true),
-      new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: 0.28,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
-    );
-    beam.position.copy(start).addScaledVector(dir, 0.5);
-    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-    return beam;
-  };
-  commsGroup.add(makeBeam(bgEarth.position, 0xa78bfa));
-  commsGroup.add(makeBeam(bgMoon.position, 0x38bdf8));
-  stage.add(commsGroup);
 
   // Visiting Lunar-Only Shuttle approaching axial QD port (+Z)
   const shuttle = createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.85, legsDeployed: false });
@@ -843,8 +802,7 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
   const labels = [
     { pos: new THREE.Vector3(7.5, 2.2, 0), text: 'Paired Depot Modules', sub: '~0.5–1 rpm spin-settling (~0.008 g)', color: '#38bdf8' },
     { pos: new THREE.Vector3(0, 4.1, 0), text: 'Isolated Crew Return Reserve', sub: 'Independent multi-mission tank', color: '#10b981' },
-    { pos: new THREE.Vector3(0, -5.6, 1.2), text: 'Optical/RF Relay & Lunar PNT', sub: 'Unobstructed Earth + Moon link', color: '#a78bfa' },
-    { pos: new THREE.Vector3(0, 1.9, 11.2), text: 'Lunar-Only Shuttle', sub: '~80–95 t dry · No TPS or flaps', color: '#e2e8f0' },
+    { pos: new THREE.Vector3(0, 1.9, 11.2), text: 'Lunar-Only Shuttle', sub: '~80–95 t dry · No heat shield or flaps', color: '#e2e8f0' },
     { pos: new THREE.Vector3(20.5, 7.6, -9.0), text: 'Mass-Driver LOX Catcher', sub: 'Phase 4 · ~4.5× EML1 leverage', color: '#7dd3fc', phaseMin: 4 },
   ];
 
@@ -853,9 +811,6 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
     setCutaway: (on) => {
       mod1.userData.setCutaway(on);
       mod2.userData.setCutaway(on);
-    },
-    setCommsVisible: (on) => {
-      commsGroup.visible = on;
     },
     setPhase: (phase) => {
       const p4 = phase >= 4;
@@ -1274,13 +1229,13 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
   }
 
   const labels = [
-    { pos: new THREE.Vector3(-10, 4.4, 1.5), text: 'Regolith-Shielded Tank Farm', sub: '0.5–1.0 m overburden · NBP LOX & LCH4', color: '#38bdf8' },
+    { pos: new THREE.Vector3(-10, 4.4, 1.5), text: 'Regolith-Shielded Tank Farm', sub: '0.5–1.0 m overburden · LOX & methane', color: '#38bdf8' },
     { pos: new THREE.Vector3(-9.5, 2.9, 8.8), text: 'Crew Return Reserve', sub: 'Isolated multi-mission safety tank', color: '#10b981' },
-    { pos: new THREE.Vector3(-12, 5.4, -12), text: 'ISRU O₂ Plant (Process Open)', sub: 'Regolith vs. Ice · Feedstock-agnostic', color: '#e2e8f0' },
-    { pos: new THREE.Vector3(-11, 4.0, 13.5), text: 'Lunar-Night Backup Power', sub: 'SOFC/Turbine · 23 t vs 142 t batteries', color: '#10b981' },
-    { pos: new THREE.Vector3(1.5, 4.2, 0), text: 'Plume Blast Berm', sub: 'Protects depot from Raptor ejecta', color: '#cbd5e1' },
-    { pos: new THREE.Vector3(14.5, 11.4, -7.5), text: 'Lunar-Only Shuttle (Pad 1)', sub: 'No TPS/flaps · Exports 600–900 t LOX', color: '#38bdf8' },
-    { pos: new THREE.Vector3(14.5, 11.4, 10.5), text: 'Direct Earth Starship (Pad 2)', sub: 'Mode A · Refuels 179 t for return', color: '#f59e0b' },
+    { pos: new THREE.Vector3(-12, 5.4, -12), text: 'ISRU Oxygen Plant (Open Trade)', sub: 'Regolith vs. Ice · Feedstock-agnostic', color: '#e2e8f0' },
+    { pos: new THREE.Vector3(-11, 4.0, 13.5), text: 'Lunar-Night Backup Power', sub: 'Fuel cell / turbine · 23 t vs 142 t batteries', color: '#10b981' },
+    { pos: new THREE.Vector3(1.5, 4.2, 0), text: 'Plume Blast Berm', sub: 'Protects depot from landing ejecta', color: '#cbd5e1' },
+    { pos: new THREE.Vector3(14.5, 11.4, -7.5), text: 'Lunar-Only Shuttle (Pad 1)', sub: 'No heat shield · Exports 600–900 t LOX', color: '#38bdf8' },
+    { pos: new THREE.Vector3(14.5, 11.4, 10.5), text: 'Cargo Starship (Pad 2)', sub: 'Refuels ~179 t for return', color: '#f59e0b' },
     { pos: new THREE.Vector3(0, 10.8, -30), text: 'Electromagnetic Mass Driver', sub: 'Phase 4 · 2.35 km/s · 1.5 kWh/kg', color: '#7dd3fc', phaseMin: 4 },
   ];
 
