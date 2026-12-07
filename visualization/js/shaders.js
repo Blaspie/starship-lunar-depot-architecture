@@ -301,15 +301,13 @@ export function createAtmosphereMaterial(sunDir, color = new THREE.Color(0x3b8bf
   });
 }
 
-// Glowing animated directional trajectory tube shader
-export function createFlowArcMaterial(colorHex, speed = 0.35, repeats = 3.0, baseAlpha = 0.32) {
+// Clean steady translucent trajectory tube shader (pulse-free; highlights on hover)
+export function createFlowArcMaterial(colorHex, baseAlpha = 0.46) {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uTime: { value: 0 },
       uColor: { value: new THREE.Color(colorHex) },
-      uSpeed: { value: speed },
-      uRepeats: { value: repeats },
       uBaseAlpha: { value: baseAlpha },
+      uHover: { value: 0.0 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -319,25 +317,98 @@ export function createFlowArcMaterial(colorHex, speed = 0.35, repeats = 3.0, bas
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform float uTime;
       uniform vec3 uColor;
-      uniform float uSpeed;
-      uniform float uRepeats;
       uniform float uBaseAlpha;
+      uniform float uHover;
       varying vec2 vUv;
       void main() {
-        float phase = fract(vUv.x * uRepeats - uTime * uSpeed);
-        float pulse = smoothstep(0.0, 0.72, phase) * (1.0 - smoothstep(0.72, 0.88, phase));
-        float head = exp(-pow((phase - 0.75) * 18.0, 2.0));
-        float edgeFade = smoothstep(0.0, 0.04, vUv.x) * smoothstep(1.0, 0.96, vUv.x);
-        vec3 col = uColor * (0.95 + 1.35 * pulse) + vec3(1.0) * head * 0.95;
-        float alpha = (uBaseAlpha + 0.62 * pulse + 0.35 * head) * edgeFade;
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.96));
+        float edgeFade = smoothstep(0.0, 0.035, vUv.x) * smoothstep(1.0, 0.965, vUv.x);
+        vec3 col = mix(uColor * 0.88, uColor * 1.32 + vec3(0.08), uHover);
+        float alpha = clamp(uBaseAlpha, 0.0, 0.92) * edgeFade;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    blending: THREE.NormalBlending,
+    depthWrite: false,
+  });
+}
+
+// Volumetric Raptor methalox (liquid methane + LOX) vacuum thruster plume shader
+// Blue-white incandescent nozzle core -> electric methane sky-blue -> violet-lavender expansion tail
+export function createMethanePlumeMaterial({ isCore = false, seed = 0.0 } = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0.0 },
+      uIntensity: { value: 1.0 },
+      uSeed: { value: seed },
+      uIsCore: { value: isCore ? 1.0 : 0.0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uIntensity;
+      uniform float uSeed;
+      uniform float uIsCore;
+      varying vec2 vUv;
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      void main() {
+        if (uIntensity <= 0.005) discard;
+        // LatheGeometry points run from far tail tip (vUv.y = 0) up to nozzle exit plane (vUv.y = 1)
+        float axial = clamp(1.0 - vUv.y, 0.0, 1.0);
+        float ndv = clamp(abs(dot(normalize(vNormal), normalize(vViewDir))), 0.0, 1.0);
+
+        float ripple = 0.88 + 0.12 * sin(axial * 20.0 - uTime * 34.0 + uSeed);
+        float flicker = 0.92 + 0.08 * sin(uTime * 47.0 + uSeed * 5.7) * cos(uTime * 29.0 + uSeed * 2.1);
+        float diamond = pow(max(0.0, cos(axial * 24.0 - 0.35)), 4.0) * (1.0 - smoothstep(0.05, 0.72, axial));
+        float rootRamp = smoothstep(0.0, 0.04, axial);
+
+        vec3 col;
+        float alpha;
+        if (uIsCore > 0.5) {
+          vec3 cRoot = vec3(3.25, 3.60, 4.85);
+          vec3 cMid  = vec3(0.45, 1.52, 3.75);
+          vec3 cTip  = vec3(0.62, 0.42, 2.75);
+          col = mix(cRoot, cMid, smoothstep(0.0, 0.36, axial));
+          col = mix(col, cTip, smoothstep(0.34, 0.94, axial));
+          col += vec3(0.85, 1.15, 1.75) * diamond * 1.1;
+
+          float radial = pow(ndv, 0.55);
+          float fade = pow(1.0 - axial, 1.02) * rootRamp;
+          alpha = radial * fade * (0.94 + 0.32 * diamond) * flicker * uIntensity;
+        } else {
+          vec3 cRoot = vec3(0.78, 1.68, 3.35);
+          vec3 cMid  = vec3(0.28, 0.88, 2.85);
+          vec3 cTip  = vec3(0.76, 0.28, 2.15);
+          col = mix(cRoot, cMid, smoothstep(0.0, 0.32, axial));
+          col = mix(col, cTip, smoothstep(0.30, 0.90, axial));
+          col *= (0.96 + 0.22 * diamond);
+
+          float radial = pow(ndv, 0.92);
+          float fade = pow(1.0 - axial, 1.22) * rootRamp;
+          alpha = radial * fade * ripple * flicker * 0.84 * uIntensity;
+        }
+
+        if (alpha <= 0.004) discard;
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.98));
       }
     `,
     transparent: true,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
+    side: THREE.FrontSide,
   });
 }
 

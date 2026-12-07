@@ -5,8 +5,9 @@ import {
   createMoonMaterial,
   createAtmosphereMaterial,
   createPlasmaMaterial,
+  createMethanePlumeMaterial,
   createGlowTexture,
-} from './shaders.js';
+} from './shaders.js?v=2';
 
 export function createMaterialLibrary(tex) {
   return {
@@ -205,6 +206,7 @@ export function createMaterialLibrary(tex) {
     glowCyan: createGlowTexture('rgba(186,230,253,1)', 'rgba(56,189,248,0.45)'),
     glowAmber: createGlowTexture('rgba(254,243,199,1)', 'rgba(245,158,11,0.45)'),
     glowViolet: createGlowTexture('rgba(237,233,254,1)', 'rgba(167,139,250,0.45)'),
+    glowMethane: createGlowTexture('rgba(255,255,255,1)', 'rgba(72,188,255,0.74)', 'rgba(139,92,246,0)'),
     glowSun: createGlowTexture('rgba(255,253,240,1)', 'rgba(255,220,160,0.35)'),
   };
 }
@@ -334,10 +336,45 @@ function createDockingCollar(mats, outerR = 0.48, detail = 'hero') {
   return g;
 }
 
+// Shared underexpanded Raptor Vacuum methalox plume LatheGeometries (tip -> nozzle for outward FrontSide normals)
+let sharedPlumeGeos = null;
+function getSharedPlumeGeometries() {
+  if (sharedPlumeGeos) return sharedPlumeGeos;
+  const outerPts = [];
+  const outerLen = 28.0;
+  for (let i = 20; i >= 0; i--) {
+    const a = i / 20;
+    const rad = Math.max(0.04, (0.86 * (1 - a) + 2.38 * Math.sin(Math.pow(a, 0.56) * Math.PI)) * Math.pow(1 - a, 0.44));
+    outerPts.push(new THREE.Vector2(rad, -a * outerLen));
+  }
+  const innerPts = [];
+  const innerLen = 17.5;
+  for (let i = 18; i >= 0; i--) {
+    const a = i / 18;
+    const rad = Math.max(0.03, (0.68 * (1 - a) + 1.05 * Math.sin(Math.pow(a, 0.50) * Math.PI)) * Math.pow(1 - a, 0.58));
+    innerPts.push(new THREE.Vector2(rad, -a * innerLen));
+  }
+  sharedPlumeGeos = {
+    outer: new THREE.LatheGeometry(outerPts, 18),
+    inner: new THREE.LatheGeometry(innerPts, 16),
+  };
+  return sharedPlumeGeos;
+}
+
+const noopRaycast = () => {};
+
 // Reusable proposed Starship V4 vehicle builder (~70 m × 9 m, 7.78:1 fineness ratio, 9 engines = 6 RVac + 3 SL!)
 // Scale 1:5 hero units: r = 0.9 (dia 1.8 = 9.0 m), bodyH = 10.6 (53 m), noseH = 3.4 (17 m) -> 14.0 units = 70.0 m
 // Roles: 'tanker' | 'aerocapture' | 'crew' | 'lunar_shuttle'
-export function createStarshipVehicle(mats, { role = 'tanker', scale = 1.0, legsDeployed = false, detail = 'hero' } = {}) {
+export function createStarshipVehicle(mats, {
+  role = 'tanker',
+  scale = 1.0,
+  legsDeployed = false,
+  detail = 'hero',
+  hasPlume = false,
+  plumeSeed = 0.0,
+  plumeLength = 1.0,
+} = {}) {
   const g = new THREE.Group();
   const r = 0.9;
   const bodyH = role === 'aerocapture' ? 11.4 : 10.6;
@@ -712,8 +749,63 @@ export function createStarshipVehicle(mats, { role = 'tanker', scale = 1.0, legs
     g.add(shock);
   }
 
+  // Optional volumetric Raptor methalox thruster plume (used on in-flight trajectory Starships)
+  let plume = null;
+  if (hasPlume) {
+    const geos = getSharedPlumeGeometries();
+    const plumeGroup = new THREE.Group();
+    plumeGroup.position.y = -0.52;
+    plumeGroup.scale.set(1, plumeLength, 1);
+
+    const outerMat = createMethanePlumeMaterial({ isCore: false, seed: plumeSeed });
+    const innerMat = createMethanePlumeMaterial({ isCore: true, seed: plumeSeed + 1.7 });
+
+    const outerMesh = new THREE.Mesh(geos.outer, outerMat);
+    outerMesh.renderOrder = 2;
+    outerMesh.raycast = noopRaycast;
+    outerMesh.userData.isPlume = true;
+
+    const innerMesh = new THREE.Mesh(geos.inner, innerMat);
+    innerMesh.renderOrder = 3;
+    innerMesh.raycast = noopRaycast;
+    innerMesh.userData.isPlume = true;
+
+    plumeGroup.add(outerMesh, innerMesh);
+    g.add(plumeGroup);
+
+    // Incandescent blue-white nozzle-exit sprite so ship positions stay unmistakable from every angle
+    const spriteMat = new THREE.SpriteMaterial({
+      map: mats.glowMethane,
+      color: 0xe0f2fe,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const nozzleSprite = new THREE.Sprite(spriteMat);
+    nozzleSprite.position.y = -0.95;
+    const baseSpriteScale = 6.4;
+    nozzleSprite.scale.setScalar(baseSpriteScale);
+    nozzleSprite.renderOrder = 4;
+    nozzleSprite.raycast = noopRaycast;
+    nozzleSprite.userData.isPlume = true;
+    g.add(nozzleSprite);
+
+    plume = {
+      group: plumeGroup,
+      outerMat,
+      innerMat,
+      sprite: nozzleSprite,
+      baseLength: plumeLength,
+      baseSpriteScale,
+      seed: plumeSeed,
+    };
+  }
+
   g.scale.setScalar(scale);
   g.userData.plasmaMat = plasmaMat;
+  g.userData.plume = plume;
   return g;
 }
 
