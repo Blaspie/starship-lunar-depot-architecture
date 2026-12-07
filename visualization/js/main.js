@@ -4,7 +4,7 @@ import { EffectComposer } from '../vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/postprocessing/OutputPass.js';
-import { PHASES, VIEWS, ROUTE_INFO, getViewForPhase, getRouteCadence } from './data.js?v=3';
+import { PHASES, VIEWS, ROUTE_INFO, getViewForPhase, getRouteCadence } from './data.js?v=4';
 import {
   loadPlanetTextures,
   createStainlessTextures,
@@ -15,7 +15,7 @@ import {
   createLandingPadTexture,
   createRegolithTexture,
   createMLITexture,
-} from './textures.js?v=3';
+} from './textures.js?v=4';
 import {
   createEarthMaterial,
   createCloudMaterial,
@@ -23,7 +23,7 @@ import {
   createAtmosphereMaterial,
   createFlowArcMaterial,
   createGravityPotentialMaterial,
-} from './shaders.js?v=3';
+} from './shaders.js?v=4';
 import {
   createMaterialLibrary,
   createStarshipVehicle,
@@ -33,7 +33,7 @@ import {
   createHeroLEOStage,
   createHeroEML1Stage,
   createHeroSurfaceStage,
-} from './models.js?v=3';
+} from './models.js?v=4';
 
 // =========================================================================
 // INITIALIZATION & RENDERER
@@ -1864,6 +1864,11 @@ async function bootstrap() {
     }
     applyCameraViewOffset();
   });
+
+  // Auto-collapse right inspector drawer on narrow phones/tablets so the 3D scene opens unobstructed
+  if (inspectorEl && window.innerWidth < 900) {
+    inspectorEl.classList.add('collapsed');
+  }
 
   // Start rendering
   syncAll();

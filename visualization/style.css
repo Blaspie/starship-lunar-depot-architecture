@@ -214,6 +214,12 @@ html, body {
   border-color: var(--border-hi);
 }
 
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .icon-btn {
   padding: 9px 14px;
   border-radius: 10px;
@@ -226,6 +232,30 @@ html, body {
   cursor: pointer;
   backdrop-filter: blur(14px);
   transition: all 0.16s ease;
+}
+
+.paper-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.paper-link:hover {
+  border-color: var(--border-hi);
+  color: #e0f2fe;
+}
+
+.pdf-tag {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(56, 189, 248, 0.18);
+  color: var(--cyan);
+  letter-spacing: 0.04em;
 }
 
 .icon-btn:hover {
@@ -627,6 +657,20 @@ html, body {
   color: #b4c2d4;
 }
 
+.attr-credit {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  font-size: 8.8px;
+  line-height: 1.38;
+  color: #64748b;
+  text-align: center;
+}
+
+#scene-canvas {
+  touch-action: none;
+}
+
 /* Bottom Camera Dock */
 #view-dock {
   position: fixed;
@@ -858,6 +902,73 @@ html, body {
   .phase-btn span { display: none; }
 }
 
+@media (max-width: 900px) {
+  #top-bar {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 10px 0;
+  }
+  .brand {
+    padding: 6px 10px;
+    gap: 7px;
+  }
+  .brand-title {
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+  }
+  .brand-sub,
+  .phase-label {
+    display: none;
+  }
+  .phase-bar {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    padding: 3px 5px;
+  }
+  .phase-btn {
+    padding: 5px 10px;
+    font-size: 11px;
+    flex: 1;
+    justify-content: center;
+  }
+  .top-actions {
+    gap: 5px;
+  }
+  .icon-btn {
+    padding: 6px 9px;
+    font-size: 10.5px;
+  }
+  #inspector {
+    top: 96px;
+    right: 10px;
+    bottom: 62px;
+    width: min(300px, calc(100vw - 20px));
+  }
+  #view-dock {
+    bottom: 10px;
+    max-width: calc(100vw - 16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 4px;
+  }
+  #view-dock::-webkit-scrollbar {
+    display: none;
+  }
+  .dock-btn {
+    padding: 6px 9px;
+    font-size: 10.5px;
+    gap: 4px;
+  }
+}
+
 @media (max-width: 780px) {
   #phase-card { display: none; }
+}
+
+@media (max-width: 640px) {
+  .dock-btn kbd { display: none; }
+  .paper-link .pdf-tag { display: none; }
+  .pin-sub { display: none; }
+  .pin-title { font-size: 9.5px; }
 }

@@ -4,8 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Starship Cislunar Propellant Depot — 3D Interactive Architecture</title>
+  <meta name="description" content="Interactive 3D Three.js visualization of a unified methalox three-node Starship V4 cislunar propellant depot network (LEO, EML1, and Lunar South Pole) with proportional flight frequencies, Raptor thruster plumes, and direct Mars departure." />
+  <meta name="theme-color" content="#02040a" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://blaspie.github.io/starship-lunar-depot-architecture/" />
+  <meta property="og:title" content="Starship Cislunar Propellant Depot — 3D Architecture" />
+  <meta property="og:description" content="Explore the 4-phase Starship V4 unified methalox depot network across LEO, EML1, and the Lunar South Pole — exact flight cadences, tank cutaways, true-distance scale, and direct Mars departure." />
+  <meta property="og:image" content="https://blaspie.github.io/starship-lunar-depot-architecture/assets/og_preview.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="3D interactive visualization of the three-node Starship V4 cislunar propellant depot architecture across Earth, LEO, EML1, Moon, and Mars departure" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Starship Cislunar Propellant Depot — 3D Architecture" />
+  <meta name="twitter:description" content="Interactive 3D Three.js model of a 4-phase Starship V4 cislunar propellant depot network across LEO, EML1, and the Lunar South Pole." />
+  <meta name="twitter:image" content="https://blaspie.github.io/starship-lunar-depot-architecture/assets/og_preview.jpg" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2302040a' stroke='%2338bdf8' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2338bdf8'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./style.css?v=3" />
+  <link rel="stylesheet" href="./style.css?v=4" />
 </head>
 <body>
   <div id="canvas-wrap">
@@ -41,6 +56,7 @@
     </div>
 
     <div class="top-actions">
+      <a class="icon-btn paper-link" href="./assets/Starship_Lunar_Depot_Architecture.pdf" target="_blank" rel="noopener" title="Read full architecture specification (PDF)">Paper <span class="pdf-tag">PDF</span></a>
       <button id="btn-hud-toggle" class="icon-btn" title="Hide/Show Inspector (H)">Inspector</button>
     </div>
   </header>
@@ -117,6 +133,10 @@
     <div class="kbd-hint">
       Hover routes · Keys <b>1–5</b> views · <b>C</b> cutaway · <b>G</b> gravity · <b>B</b> bloom · <b>Space</b> pause
     </div>
+
+    <div class="attr-credit">
+      Imagery: NASA Blue/Black Marble &amp; CGI Moon Kit (public domain), Solar System Scope (CC BY 4.0) · Engine: Three.js (MIT)
+    </div>
   </aside>
 
   <!-- Bottom Camera Preset Dock -->
@@ -150,6 +170,6 @@
       });
     })();
   </script>
-  <script type="module" src="./js/main.js?v=3"></script>
+  <script type="module" src="./js/main.js?v=4"></script>
 </body>
 </html>
