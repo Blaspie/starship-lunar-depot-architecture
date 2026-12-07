@@ -7,7 +7,7 @@ import {
   createPlasmaMaterial,
   createMethanePlumeMaterial,
   createGlowTexture,
-} from './shaders.js?v=2';
+} from './shaders.js?v=3';
 
 export function createMaterialLibrary(tex) {
   return {
@@ -1110,6 +1110,361 @@ function attachZBOHardware(depot, mats, span = 5.4) {
     });
     depot.add(rad);
   });
+}
+
+// =========================================================================
+// LOW-POLY STARSHIP V4 CISLUNAR OVERVIEW NODE MINIATURES
+// Crisp 7.78:1 silhouettes matching the hero close-ups for zoomed overview inspection
+// =========================================================================
+function createMiniV4DepotHull(mats, { variant = 'methalox', withZBO = false, hullScale = 1.0 } = {}) {
+  const g = new THREE.Group();
+  const r = 0.115 * hullScale;
+  const tankH = 1.48 * hullScale;
+  const halfH = tankH * 0.5;
+  const isFto = variant === 'fto';
+  const isLch4 = variant === 'lch4';
+  const loxFrac = isLch4 ? 0.36 : 0.57;
+  const bulkheadY = -halfH + tankH * loxFrac;
+
+  // Main stretched 304L stainless steel barrel
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(r, r, tankH, 16), mats.steel);
+  g.add(barrel);
+
+  // Forward machined elliptical dome + standardized open cryogenic quick-disconnect collar
+  const fwdDome = new THREE.Mesh(
+    new THREE.SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    mats.steel
+  );
+  fwdDome.scale.set(1, 0.72, 1);
+  fwdDome.position.y = halfH;
+  const qdBase = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.44, r * 0.54, r * 0.42, 12), mats.steelDark);
+  qdBase.position.y = halfH + r * 0.74;
+  const qdSeal = new THREE.Mesh(new THREE.TorusGeometry(r * 0.44, r * 0.055, 6, 14), mats.reserveBand);
+  qdSeal.rotation.x = Math.PI / 2;
+  qdSeal.position.y = halfH + r * 0.96;
+  g.add(fwdDome, qdBase, qdSeal);
+
+  // Aft dark engine skirt + gold MLI thermal wrap + chrome lip + 6 Raptor Vacuum engine bells
+  const skirtH = 0.145 * hullScale;
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.02, skirtH, 14, 1, true), mats.steelDark);
+  skirt.position.y = -halfH - skirtH * 0.5;
+  const skirtMli = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.99, r * 0.99, skirtH * 0.36, 12), mats.mliGold);
+  skirtMli.position.y = -halfH - skirtH * 0.2;
+  const skirtLip = new THREE.Mesh(new THREE.TorusGeometry(r * 1.02, r * 0.045, 5, 16), mats.steelChrome);
+  skirtLip.rotation.x = Math.PI / 2;
+  skirtLip.position.y = -halfH - skirtH;
+  const aftPlug = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 12), mats.raptorCavity);
+  aftPlug.rotation.x = Math.PI / 2;
+  aftPlug.position.y = -halfH - skirtH * 0.35;
+  g.add(skirt, skirtMli, skirtLip, aftPlug);
+
+  const bellGeo = new THREE.CylinderGeometry(r * 0.12, r * 0.245, r * 0.78, 7, 1, true);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const bell = new THREE.Mesh(bellGeo, mats.raptorBell);
+    bell.position.set(Math.cos(a) * r * 0.58, -halfH - skirtH * 0.78, Math.sin(a) * r * 0.58);
+    g.add(bell);
+  }
+
+  // Stand-off Whipple micrometeoroid bumper plates (permanent LEO & EML1 depots only)
+  const stripeR = isFto ? r * 1.04 : r * 1.15;
+  if (!isFto) {
+    for (let s = 0; s < 4; s++) {
+      const startA = (s / 4) * Math.PI * 2 + 0.15;
+      const panel = new THREE.Mesh(
+        new THREE.CylinderGeometry(r * 1.12, r * 1.12, tankH * 0.78, 6, 1, true, startA, Math.PI * 0.35),
+        mats.whipple
+      );
+      g.add(panel);
+    }
+    [-0.36, 0.36].forEach((yf) => {
+      const hoop = new THREE.Mesh(new THREE.TorusGeometry(r * 1.13, r * 0.032, 5, 16), mats.steelDark);
+      hoop.rotation.x = Math.PI / 2;
+      hoop.position.y = tankH * yf;
+      g.add(hoop);
+    });
+  }
+
+  // External propellant identity bands + glowing vacuum-jacketed common bulkhead ring
+  if (isFto) {
+    const ftoBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(stripeR, stripeR, tankH * 0.16, 16),
+      mats.methBand
+    );
+    ftoBand.position.y = tankH * 0.12;
+    const ftoTrim = new THREE.Mesh(
+      new THREE.CylinderGeometry(r * 1.07, r * 1.07, tankH * 0.07, 12),
+      mats.mliGold
+    );
+    ftoTrim.position.y = halfH - tankH * 0.08;
+    const vacRing = new THREE.Mesh(new THREE.TorusGeometry(stripeR, r * 0.04, 5, 16), mats.bulkheadGlow);
+    vacRing.rotation.x = Math.PI / 2;
+    vacRing.position.y = bulkheadY;
+    g.add(ftoBand, ftoTrim, vacRing);
+  } else {
+    const loxStripe = new THREE.Mesh(
+      new THREE.CylinderGeometry(stripeR, stripeR, tankH * 0.065, 16),
+      mats.loxBand
+    );
+    loxStripe.position.y = -halfH + (bulkheadY + halfH) * 0.46;
+    const ch4Stripe = new THREE.Mesh(
+      new THREE.CylinderGeometry(stripeR, stripeR, tankH * (isLch4 ? 0.13 : 0.065), 16),
+      mats.ch4Band
+    );
+    ch4Stripe.position.y = bulkheadY + (halfH - bulkheadY) * 0.54;
+    const vacRing = new THREE.Mesh(new THREE.TorusGeometry(stripeR, r * 0.04, 5, 16), mats.bulkheadGlow);
+    vacRing.rotation.x = Math.PI / 2;
+    vacRing.position.y = bulkheadY;
+    g.add(loxStripe, ch4Stripe, vacRing);
+  }
+
+  // Active zero-boil-off hardware (gold-MLI cryocooler collar, twin solar wings on ±X, radiators on ±Z)
+  if (withZBO) {
+    const deckY = halfH - tankH * 0.07;
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.28, r * 1.28, 0.105 * hullScale, 10), mats.mliGold);
+    collar.position.y = deckY;
+    g.add(collar);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.16, r * 0.16, 0.09 * hullScale, 6), mats.whitePaint);
+      pod.position.set(Math.cos(a) * r * 1.32, deckY, Math.sin(a) * r * 1.32);
+      g.add(pod);
+    }
+
+    // Twin sun-tracking solar wings (±X -> vertical ±Y when depot flies horizontally along +X!)
+    const wingSpan = 0.56 * hullScale;
+    const wingW = 0.21 * hullScale;
+    const wingGeo = new THREE.BoxGeometry(wingSpan, 0.012 * hullScale, wingW);
+    const mastGeo = new THREE.CylinderGeometry(0.010 * hullScale, 0.010 * hullScale, wingSpan + 0.08 * hullScale, 5);
+    [-1, 1].forEach((dir) => {
+      const wg = new THREE.Group();
+      wg.position.set(dir * (r * 1.48 + wingSpan * 0.5), deckY, 0);
+      wg.rotation.x = 0.30;
+      const panel = new THREE.Mesh(wingGeo, mats.solar);
+      const mast = new THREE.Mesh(mastGeo, mats.steelChrome);
+      mast.rotation.z = Math.PI / 2;
+      wg.add(panel, mast);
+      g.add(wg);
+    });
+
+    // Twin white finned low-drag thermal radiators (±Z)
+    const radH = 0.58 * hullScale;
+    const radD = 0.21 * hullScale;
+    const radGeo = new THREE.BoxGeometry(0.012 * hullScale, radH, radD);
+    [-1, 1].forEach((dir) => {
+      const rad = new THREE.Mesh(radGeo, mats.radiator);
+      rad.position.set(0, tankH * 0.11, dir * (r * 1.38 + radD * 0.5));
+      const stub = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.009 * hullScale, 0.009 * hullScale, r * 0.55, 5),
+        mats.truss
+      );
+      stub.rotation.x = Math.PI / 2;
+      stub.position.set(0, tankH * 0.11, dir * r * 1.15);
+      g.add(rad, stub);
+    });
+
+    // Subtle navigation beacon pinpoints
+    const navG = new THREE.Mesh(
+      new THREE.SphereGeometry(0.018 * hullScale, 6, 6),
+      new THREE.MeshBasicMaterial({ color: 0x34d399, toneMapped: false })
+    );
+    navG.position.set(0, deckY + 0.07 * hullScale, r * 1.32);
+    const navC = new THREE.Mesh(
+      new THREE.SphereGeometry(0.018 * hullScale, 6, 6),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, toneMapped: false })
+    );
+    navC.position.set(0, deckY + 0.07 * hullScale, -r * 1.32);
+    g.add(navG, navC);
+  }
+
+  return g;
+}
+
+// Low-poly Starship V4 Dual LEO Depot miniature for the Cislunar Overview
+export function createMiniLEONode(mats) {
+  const group = new THREE.Group();
+  const wrapHorizontal = (variant) => {
+    const holder = new THREE.Group();
+    const hull = createMiniV4DepotHull(mats, { variant, withZBO: true, hullScale: 0.92 });
+    hull.rotation.z = -Math.PI / 2; // nose along +X velocity vector, solar wings along ±Y, radiators along ±Z
+    holder.add(hull);
+    return holder;
+  };
+
+  const depotA = wrapHorizontal('methalox');
+  const depotB = wrapHorizontal('lch4');
+  depotA.position.set(0, 0.06, 0.44);
+  depotB.position.set(0, -0.06, -0.44);
+
+  const ringHalo = new THREE.Mesh(
+    new THREE.TorusGeometry(1.12, 0.022, 8, 36),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.58 })
+  );
+  ringHalo.rotation.y = Math.PI / 2;
+
+  const hitMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(1.42, 10, 10),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+
+  group.add(depotA, depotB, ringHalo, hitMesh);
+  return { group, depotA, depotB, ringHalo, hitMesh };
+}
+
+// Low-poly Paired Spin-Settled V4 EML1 Depot miniature (stationary axial hub + spinning twin hulls + P4 catcher)
+export function createMiniEML1Node(mats) {
+  const group = new THREE.Group();
+  const spinner = new THREE.Group();
+  group.add(spinner);
+
+  // Central octagonal truss bridge + gold-MLI rotary core pipe + LOX/methane manifolds
+  const corePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.54, 10), mats.mliGold);
+  corePipe.rotation.z = Math.PI / 2;
+  const loxPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.52, 6), mats.loxBand);
+  loxPipe.rotation.z = Math.PI / 2;
+  loxPipe.position.set(0, 0.068, 0.04);
+  const ch4Pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.52, 6), mats.ch4Band);
+  ch4Pipe.rotation.z = Math.PI / 2;
+  ch4Pipe.position.set(0, -0.068, 0.04);
+  spinner.add(corePipe, loxPipe, ch4Pipe);
+
+  const trussR = 0.135;
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.54, 5), mats.truss);
+    bar.rotation.z = Math.PI / 2;
+    bar.position.set(0, Math.cos(a) * trussR, Math.sin(a) * trussR);
+    spinner.add(bar);
+  }
+  [-0.24, 0, 0.24].forEach((rx) => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(trussR, 0.012, 6, 14), mats.steelDark);
+    ring.rotation.y = Math.PI / 2;
+    ring.position.x = rx;
+    spinner.add(ring);
+  });
+
+  // Paired opposite stretched V4 depots: noses inward at hub, 6-RVac aft skirts outward (±X) for spin-settling!
+  const armScale = 0.66;
+  const armOffset = 0.80;
+  const mod1 = createMiniV4DepotHull(mats, { variant: 'methalox', withZBO: false, hullScale: armScale });
+  mod1.rotation.z = Math.PI / 2; // nose (-X) inward, aft (+X) outward
+  mod1.position.x = armOffset;
+  const mod2 = createMiniV4DepotHull(mats, { variant: 'methalox', withZBO: false, hullScale: armScale });
+  mod2.rotation.z = -Math.PI / 2; // nose (+X) inward, aft (-X) outward
+  mod2.position.x = -armOffset;
+  spinner.add(mod1, mod2);
+
+  // Flanking compact radiator (+Y) & solar (-Y) paddles matching hero EML1 stage
+  [-0.36, 0.36].forEach((xp) => {
+    const rad = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.32, 0.012), mats.radiator);
+    rad.position.set(xp, 0.28, 0);
+    const sol = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 0.012), mats.solar);
+    sol.position.set(xp, -0.29, 0);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.86, 5), mats.steelChrome);
+    mast.position.set(xp, -0.005, 0);
+    spinner.add(rad, sol, mast);
+  });
+
+  // Lightweight octagonal silver/gold multilayer sunshade umbrella behind hub (-Z)
+  const shadeF = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.012, 8), mats.mliSilver);
+  shadeF.rotation.x = Math.PI / 2;
+  shadeF.position.z = -0.36;
+  const shadeB = new THREE.Mesh(new THREE.CylinderGeometry(0.425, 0.425, 0.008, 8), mats.mliGold);
+  shadeB.rotation.x = Math.PI / 2;
+  shadeB.position.z = -0.372;
+  const shadeBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 6), mats.truss);
+  shadeBoom.rotation.x = Math.PI / 2;
+  shadeBoom.position.z = -0.22;
+  spinner.add(shadeF, shadeB, shadeBoom);
+
+  // Isolated Multi-Mission Crew Return Reserve tank cradled above hub (emerald stripe!)
+  const resTank = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.17, 6, 12), mats.whitePaint);
+  resTank.rotation.z = Math.PI / 2;
+  resTank.position.y = 0.27;
+  const resStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.076, 0.055, 12), mats.reserveBand);
+  resStripe.rotation.z = Math.PI / 2;
+  resStripe.position.y = 0.27;
+  spinner.add(resTank, resStripe);
+
+  // Non-spinning central rotary docking hub & axial quick-disconnect collar (+Z)
+  const hubBody = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.22, 14), mats.steelDark);
+  hubBody.rotation.x = Math.PI / 2;
+  hubBody.position.z = 0.12;
+  const hubSeal = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.022, 6, 16), mats.reserveBand);
+  hubSeal.position.z = 0.24;
+  group.add(hubBody, hubSeal);
+
+  // Subtle circular spin-tip indicator ring
+  const spinRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.38, 1.42, 48),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
+  );
+  group.add(spinRing);
+
+  // Phase 4 ONLY: Miniature Electromagnetic Mass-Driver LOX Catcher coil frame aimed toward Lunar South Pole
+  const catcherGroup = new THREE.Group();
+  catcherGroup.position.set(1.12, -0.68, -0.18);
+  catcherGroup.lookAt(new THREE.Vector3(3.5, -2.2, 0));
+  for (let i = 0; i < 4; i++) {
+    const coilR = 0.21 - i * 0.026;
+    const coil = new THREE.Mesh(
+      new THREE.TorusGeometry(coilR, 0.015, 6, 16),
+      i % 2 === 0 ? mats.truss : mats.loxBand
+    );
+    coil.position.z = -i * 0.12;
+    catcherGroup.add(coil);
+  }
+  const catchCore = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.055, 0.36, 8),
+    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.55 })
+  );
+  catchCore.rotation.x = Math.PI / 2;
+  catchCore.position.z = -0.18;
+  catcherGroup.add(catchCore);
+  catcherGroup.visible = false;
+  group.add(catcherGroup);
+
+  const hitMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(1.52, 10, 10),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  group.add(hitMesh);
+
+  return { group, spinner, catcherGroup, spinRing, hitMesh };
+}
+
+// Low-poly Phase 1 Temporary Final Tanking Orbit mobile V4 depot miniature
+export function createMiniFTONode(mats) {
+  const group = new THREE.Group();
+  const hullGroup = new THREE.Group();
+  const hull = createMiniV4DepotHull(mats, { variant: 'fto', withZBO: false, hullScale: 0.84 });
+  hull.rotation.z = -Math.PI / 2;
+  hullGroup.add(hull);
+
+  // Lightweight temporary solar paddles (no heavy permanent Whipple armor or large ZBO radiator wing suite)
+  const wingSpan = 0.38;
+  const wingGeo = new THREE.BoxGeometry(0.14, 0.012, wingSpan);
+  [-1, 1].forEach((dir) => {
+    const w = new THREE.Mesh(wingGeo, mats.solar);
+    w.position.set(0.38, 0, dir * (0.12 + wingSpan * 0.5));
+    hullGroup.add(w);
+  });
+  group.add(hullGroup);
+
+  // Dashed lilac mission-temporary orbital ring marker
+  const ftoHaloPts = [];
+  for (let i = 0; i <= 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    ftoHaloPts.push(new THREE.Vector3(0, Math.cos(a) * 0.84, Math.sin(a) * 0.84));
+  }
+  const ringHalo = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(ftoHaloPts),
+    new THREE.LineDashedMaterial({ color: 0xd8b4fe, dashSize: 0.24, gapSize: 0.16, transparent: true, opacity: 0.78 })
+  );
+  ringHalo.computeLineDistances();
+  group.add(ringHalo);
+
+  return { group, hullGroup, ringHalo };
 }
 
 // =========================================================================

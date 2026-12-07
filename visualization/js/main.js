@@ -4,7 +4,7 @@ import { EffectComposer } from '../vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/postprocessing/OutputPass.js';
-import { PHASES, VIEWS, ROUTE_INFO, getViewForPhase, getRouteCadence } from './data.js?v=2';
+import { PHASES, VIEWS, ROUTE_INFO, getViewForPhase, getRouteCadence } from './data.js?v=3';
 import {
   loadPlanetTextures,
   createStainlessTextures,
@@ -15,7 +15,7 @@ import {
   createLandingPadTexture,
   createRegolithTexture,
   createMLITexture,
-} from './textures.js?v=2';
+} from './textures.js?v=3';
 import {
   createEarthMaterial,
   createCloudMaterial,
@@ -23,14 +23,17 @@ import {
   createAtmosphereMaterial,
   createFlowArcMaterial,
   createGravityPotentialMaterial,
-} from './shaders.js?v=2';
+} from './shaders.js?v=3';
 import {
   createMaterialLibrary,
   createStarshipVehicle,
+  createMiniLEONode,
+  createMiniEML1Node,
+  createMiniFTONode,
   createHeroLEOStage,
   createHeroEML1Stage,
   createHeroSurfaceStage,
-} from './models.js?v=2';
+} from './models.js?v=3';
 
 // =========================================================================
 // INITIALIZATION & RENDERER
@@ -266,42 +269,20 @@ function buildCislunarStage(tex, mats) {
   stage.add(moonGroup);
   clickTargets.push(moonMesh);
 
-  // Prominent clickable Dual LEO Depot Node (mirrors EML1 node visibility!)
-  const leoNode = new THREE.Group();
-  const buildMiniDepot = (bandMat, zOff) => {
-    const dg = new THREE.Group();
-    const hull = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.78, 6, 12), mats.steel);
-    hull.rotation.z = Math.PI / 2;
-    hull.userData.clickView = 'leo';
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.172, 0.172, 0.24, 14), bandMat);
-    band.rotation.z = Math.PI / 2;
-    band.userData.clickView = 'leo';
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 0.92), mats.solar);
-    wing.position.x = 0.28;
-    wing.userData.clickView = 'leo';
-    const rad = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.56, 0.03), mats.radiator);
-    rad.position.x = -0.15;
-    rad.userData.clickView = 'leo';
-    dg.add(hull, band, wing, rad);
-    dg.position.z = zOff;
-    clickTargets.push(hull, band, wing, rad);
-    return dg;
-  };
-  const leoMarkerA = buildMiniDepot(mats.loxBand, 0.34);
-  const leoMarkerB = buildMiniDepot(mats.ch4Band, -0.34);
-  const leoRingHalo = new THREE.Mesh(
-    new THREE.TorusGeometry(0.86, 0.035, 8, 28),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 })
-  );
-  leoRingHalo.rotation.y = Math.PI / 2;
-  const leoHit = new THREE.Mesh(
-    new THREE.SphereGeometry(1.3, 10, 10),
-    new THREE.MeshBasicMaterial({ visible: false })
-  );
-  leoHit.userData.clickView = 'leo';
-  leoNode.add(leoMarkerA, leoMarkerB, leoRingHalo, leoHit);
+  // Prominent clickable Dual LEO Depot Node — low-poly Starship V4 stretched depot silhouettes!
+  const leoMini = createMiniLEONode(mats);
+  const leoNode = leoMini.group;
+  const leoMarkerA = leoMini.depotA;
+  const leoMarkerB = leoMini.depotB;
+  const leoRingHalo = leoMini.ringHalo;
+  const leoHit = leoMini.hitMesh;
+  leoNode.traverse((o) => {
+    if (o.isMesh && o !== leoRingHalo) {
+      o.userData.clickView = 'leo';
+      clickTargets.push(o);
+    }
+  });
   stage.add(leoNode);
-  clickTargets.push(leoHit);
 
   // Subtle glowing launchpad beacon on Earth's surface (Starbase/KSC latitude)
   const earthPadBeacon = new THREE.Mesh(
@@ -315,31 +296,23 @@ function buildCislunarStage(tex, mats) {
       map: mats.glowCyan,
       blending: THREE.AdditiveBlending,
       transparent: true,
-      opacity: 0.46,
+      opacity: 0.42,
       depthWrite: false,
     })
   );
   leoGlow.scale.setScalar(3.9);
   stage.add(leoGlow);
 
-  const eml1Marker = new THREE.Group();
-  const emArm1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.65, 6, 10), mats.steel);
-  emArm1.rotation.z = Math.PI / 2;
-  emArm1.position.x = 0.52;
-  emArm1.userData.clickView = 'eml1';
-  const emArm2 = emArm1.clone();
-  emArm2.position.x = -0.52;
-  emArm2.userData.clickView = 'eml1';
-  const emHub = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), mats.reserveBand);
-  emHub.userData.clickView = 'eml1';
-  const emHit = new THREE.Mesh(
-    new THREE.SphereGeometry(1.15, 10, 10),
-    new THREE.MeshBasicMaterial({ visible: false })
-  );
-  emHit.userData.clickView = 'eml1';
-  eml1Marker.add(emArm1, emArm2, emHub, emHit);
+  // Paired Spin-Settled V4 EML1 Depot miniature (stationary axial hub + spinning opposite hulls + Phase 4 catcher)
+  const eml1Mini = createMiniEML1Node(mats);
+  const eml1Marker = eml1Mini.group;
+  eml1Marker.traverse((o) => {
+    if (o.isMesh && o !== eml1Mini.spinRing) {
+      o.userData.clickView = 'eml1';
+      clickTargets.push(o);
+    }
+  });
   stage.add(eml1Marker);
-  clickTargets.push(emArm1, emArm2, emHub, emHit);
 
   const surfBeacon = new THREE.Group();
   const surfRing = new THREE.Mesh(
@@ -357,32 +330,10 @@ function buildCislunarStage(tex, mats) {
   stage.add(surfBeacon);
   clickTargets.push(surfRing, surfDot);
 
-  // Phase 1 ONLY: Temporary mission-specific Final Tanking Orbit mobile depot marker (~281 x 34,500 km)
-  const p1FtoNode = new THREE.Group();
-  const ftoBandMat = new THREE.MeshStandardMaterial({
-    color: 0xc084fc,
-    emissive: 0x7e22ce,
-    emissiveIntensity: 0.7,
-    roughness: 0.35,
-    metalness: 0.4,
-  });
-  const ftoHull = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.68, 6, 12), mats.steel);
-  ftoHull.rotation.z = Math.PI / 2;
-  const ftoBand = new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.152, 0.24, 14), ftoBandMat);
-  ftoBand.rotation.z = Math.PI / 2;
-  const ftoSolar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 0.78), mats.solar);
-  ftoSolar.position.x = 0.22;
-  const ftoHaloPts = [];
-  for (let i = 0; i <= 40; i++) {
-    const a = (i / 40) * Math.PI * 2;
-    ftoHaloPts.push(new THREE.Vector3(0, Math.cos(a) * 0.68, Math.sin(a) * 0.68));
-  }
-  const ftoRingHalo = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints(ftoHaloPts),
-    new THREE.LineDashedMaterial({ color: 0xd8b4fe, dashSize: 0.24, gapSize: 0.16, transparent: true, opacity: 0.85 })
-  );
-  ftoRingHalo.computeLineDistances();
-  p1FtoNode.add(ftoHull, ftoBand, ftoSolar, ftoRingHalo);
+  // Phase 1 ONLY: Temporary mission-specific Final Tanking Orbit mobile V4 depot miniature (~281 x 34,500 km)
+  const ftoMini = createMiniFTONode(mats);
+  const p1FtoNode = ftoMini.group;
+  const ftoRingHalo = ftoMini.ringHalo;
   p1FtoNode.traverse((o) => { if (o.isMesh) o.userData.routeKey = 'p1_fto_orbit'; });
   stage.add(p1FtoNode);
 
@@ -549,17 +500,15 @@ function buildCislunarStage(tex, mats) {
       Math.sin(leoAng) * leoR * Math.cos(leoInc)
     );
     leoNode.position.copy(leoNodePt);
-    const leoScale = isTrueScale ? 0.28 : 1.15;
+    const leoScale = isTrueScale ? 0.20 : 1.05;
     leoNode.scale.setScalar(leoScale);
     leoMarkerA.rotation.y = isTrueScale ? Math.PI / 2 : 0;
     leoMarkerB.rotation.y = isTrueScale ? Math.PI / 2 : 0;
-    leoMarkerA.position.set(0, isTrueScale ? 0.14 : 0, isTrueScale ? 0 : 0.34);
-    leoMarkerB.position.set(0, isTrueScale ? -0.14 : 0, isTrueScale ? 0 : -0.34);
-    leoRingHalo.scale.setScalar(isTrueScale ? 0.58 : 1.0);
-    leoHit.scale.setScalar(isTrueScale ? 1.1 : 1.0);
+    leoRingHalo.scale.setScalar(isTrueScale ? 0.56 : 1.0);
+    leoHit.scale.setScalar(isTrueScale ? 1.5 : 1.0);
     leoGlow.position.copy(leoNodePt);
     leoGlow.scale.setScalar(isTrueScale ? 1.05 : 3.9);
-    leoGlow.material.opacity = isTrueScale ? 0.22 : 0.46;
+    leoGlow.material.opacity = isTrueScale ? 0.22 : 0.42;
 
     // Earth launch/landing site point (Starbase/KSC ~27°N on sunlit eastern limb facing LEO node)
     const earthPadPt = new THREE.Vector3(eX + eR * 0.89, eR * 0.42, eR * 0.16);
@@ -568,7 +517,7 @@ function buildCislunarStage(tex, mats) {
     earthPadBeacon.visible = !isTrueScale;
 
     eml1Marker.position.set(eml1X, 0, 0);
-    eml1Marker.scale.setScalar(isTrueScale ? 1.35 : 1.08);
+    eml1Marker.scale.setScalar(isTrueScale ? 1.15 : 0.88);
     eml1Glow.position.set(eml1X, 0, 0);
 
     // Lunar South Pole sunlit rim (~89°S on nearside edge in exact z = 0 Earth–Moon meridian plane)
@@ -665,7 +614,17 @@ function buildCislunarStage(tex, mats) {
       Math.sin(ftoEccAng) * ftoSemiB
     ).applyEuler(ftoEuler).add(new THREE.Vector3(eX, 0, 0));
     p1FtoNode.position.copy(ftoNodePt);
-    p1FtoNode.scale.setScalar(isTrueScale ? 1.15 : 1.0);
+    p1FtoNode.scale.setScalar(isTrueScale ? 1.08 : 0.96);
+    // Align mobile V4 depot silhouette slightly along elliptical orbit tangent near apogee
+    const ftoTanPt = new THREE.Vector3(
+      ftoSemiC + Math.cos(ftoEccAng + 0.08) * ftoSemiA,
+      0,
+      Math.sin(ftoEccAng + 0.08) * ftoSemiB
+    ).applyEuler(ftoEuler).add(new THREE.Vector3(eX, 0, 0));
+    ftoMini.hullGroup.quaternion.setFromUnitVectors(
+      new THREE.Vector3(1, 0, 0),
+      ftoTanPt.sub(ftoNodePt).normalize()
+    );
     p1FtoGlow.position.copy(ftoNodePt);
     p1FtoGlow.scale.setScalar(isTrueScale ? 3.4 : 3.0);
     const ftoNodeHit = new THREE.Mesh(
@@ -1216,8 +1175,18 @@ function buildCislunarStage(tex, mats) {
       const p = st.phase;
       const showFlows = st.showFlows;
       const isTrue = !!geomState.isTrueScale;
-      leoMarkerB.visible = p >= 2;
+      const isDualLeo = p >= 2;
+      leoMarkerB.visible = isDualLeo;
+      if (isTrue) {
+        // Tangent lead-trail formation strictly on the 385 km ring (zero Earth/cloud clipping!)
+        leoMarkerA.position.set(0, 0, isDualLeo ? 0.96 : 0);
+        leoMarkerB.position.set(0, 0, -0.96);
+      } else {
+        leoMarkerA.position.set(0, isDualLeo ? 0.06 : 0, isDualLeo ? 0.44 : 0);
+        leoMarkerB.position.set(0, -0.06, -0.44);
+      }
       eml1Marker.visible = p >= 3;
+      eml1Mini.catcherGroup.visible = p >= 4;
       eml1Glow.visible = p >= 3;
       geomState.haloGroup.visible = p >= 3;
       surfBeacon.visible = p >= 1;
@@ -1310,10 +1279,10 @@ function buildCislunarStage(tex, mats) {
       earthClouds.rotation.y += dt * 0.082;
       earthMat.uniforms.uCloudOffset.value = wrap01((earthClouds.rotation.y - earthMesh.rotation.y) / (Math.PI * 2));
 
-      // Gentle station shimmer on the LEO & Temp. Orbit markers + continuous spin on EML1 node
+      // Gentle station shimmer on the LEO & Temp. Orbit markers + continuous spin-settling on EML1 paired depot
       leoRingHalo.rotation.z -= dt * 0.45;
       ftoRingHalo.rotation.x += dt * 0.42;
-      eml1Marker.rotation.z += dt * 0.7;
+      eml1Mini.spinner.rotation.z += dt * 0.65;
 
       if (geomState.gravityMat) geomState.gravityMat.uniforms.uTime.value = t;
 
@@ -1422,11 +1391,11 @@ async function bootstrap() {
   }
 
   const CAMERA_PRESETS = {
-    cislunar:  { pos: [0, 26, 68],     target: [0, 0, 0],        minD: 10, maxD: 240 },
-    truescale: { pos: [0, 52, 168],    target: [0, 0, 0],        minD: 5,  maxD: 420 },
-    leo:       { pos: [19, 11.8, 39],  target: [4.2, 0.8, -0.4], minD: 5,  maxD: 95  },
-    eml1:      { pos: [0, 11.5, 48],   target: [0.5, 0, 0.5],    minD: 6,  maxD: 130 },
-    surface:   { pos: [19, 25, 53],    target: [0.5, 3.8, -1.5], minD: 8,  maxD: 140 },
+    cislunar:  { pos: [0, 26, 68],     target: [0, 0, 0],        minD: 2.8, maxD: 240 },
+    truescale: { pos: [0, 52, 168],    target: [0, 0, 0],        minD: 2.0, maxD: 420 },
+    leo:       { pos: [19, 11.8, 39],  target: [4.2, 0.8, -0.4], minD: 5,   maxD: 95  },
+    eml1:      { pos: [0, 11.5, 48],   target: [0.5, 0, 0.5],    minD: 6,   maxD: 130 },
+    surface:   { pos: [19, 25, 53],    target: [0.5, 3.8, -1.5], minD: 8,   maxD: 140 },
   };
 
   const inspectorEl = document.getElementById('inspector');
