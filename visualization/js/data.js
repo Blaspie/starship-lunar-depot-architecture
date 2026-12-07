@@ -213,6 +213,13 @@ export const ROUTE_INFO = {
     pills: ['~58,000 km alt.', '10–30 m/s/yr keep', '<0.1% sky view'],
     desc: 'Thermally quiet orbit sitting on the Earth–Moon gravity saddle outside Earth’s Van Allen belts, offering anytime low-penalty access to the Lunar South Pole.',
   },
+  mars_direct: {
+    tag: 'INTERPLANETARY · MARS ESCAPE',
+    title: 'LEO Depot A → Mars (Direct Departure)',
+    color: '#ef4444',
+    pills: ['Δv ~3.75–4.01 km/s', '~853–941 t prop', '5–7 months'],
+    desc: 'Hyperbolic departure straight from LEO Depot A exploiting Earth’s Oberth effect (~7.68 km/s perigee speed). Because Mars offers free atmospheric aerobraking (~0.85 km/s landing reserve), even 200 t cargo or 3.5-month crew sprints fit easily inside one 2,300 t V4 boiling-point tank—no higher Earth depot required.',
+  },
 };
 
 export const VIEWS = {
@@ -226,7 +233,7 @@ export const VIEWS = {
     subtitle: 'LEO (350–420 km) · EML1 (~58,000 km lunar alt.) · Lunar South Pole',
     description:
       'Co-locates normal-boiling-point liquid oxygen (~90.2 K) and liquid methane (~111 K) at every refueling node so no vehicle must cross a gravity well to pair propellants. Hover any route for telemetry, or click a depot node to inspect.',
-    marsNote: 'Note: Mars missions start directly from the LEO depot.',
+    marsNote: 'Note: Mars missions depart directly from LEO Depot A (red escape arc) to maximize Earth’s Oberth effect.',
     specs: [
       { k: 'Oxidizer / Fuel', v: '3.55 : 1 (78% LOX / 22% CH₄)' },
       { k: 'Storage Temp', v: '90.2 K LOX / 111 K Methane' },
@@ -324,7 +331,7 @@ export const VIEWS = {
     subtitle: 'Earth–Moon: 384,400 km · EML1: 326,400 km (84.9% to Moon)',
     description:
       'Shows true proportional spacing between Earth (radius 6,378 km), LEO (385 km = 0.06 Earth radii, hugging Earth’s limb via a single short purple link), the Moon (radius 1,737 km, 60.3 Earth radii away), and EML1 at 84.9% distance (~58,000 km lunar altitude). In Phase 1, the temporary final tanking orbit extends to 6.41 Earth radii (34,500 km apogee).',
-    marsNote: 'Note: Mars missions start directly from the LEO depot.',
+    marsNote: 'Note: Mars missions depart directly from LEO Depot A (red escape arc) to maximize Earth’s Oberth effect.',
     specs: [
       { k: 'Earth–Moon Distance', v: '384,400 km (60.3 R⊕)' },
       { k: 'Earth–EML1 Distance', v: '326,400 km (51.2 R⊕)' },
