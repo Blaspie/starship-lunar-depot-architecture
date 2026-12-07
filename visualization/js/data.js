@@ -165,11 +165,11 @@ export const ROUTE_INFO = {
     desc: 'Empty Earth cargo Starship (or up to ~20 t return payload) takes on ~56 t lunar LOX + ~16 t methane at EML1 and returns directly to Earth atmospheric entry and tower catch.',
   },
   lox_up: {
-    tag: 'LUNAR LOX EXPORT · ASCENT',
+    tag: 'LUNAR LOX EXPORT · PHASE 3 ONLY',
     title: 'South Pole → EML1 (LOX Export Shuttle)',
     color: '#38bdf8',
     pills: ['Δv ~2.55 km/s', '~1,050 t LOX up', '~966 t net'],
-    desc: 'Lightweight tile-less V4 Lunar-Only Shuttle (~110 t dry, 6 Raptor Vacuum engines, no heat shield or aero flaps) lifts locally manufactured ISRU liquid oxygen (78% of methalox mass) from the Lunar South Pole base up to EML1.',
+    desc: 'Lightweight tile-less V4 Lunar-Only Shuttle (~110 t dry, 6 Raptor Vacuum engines, no heat shield or aero flaps) lifts locally manufactured ISRU liquid oxygen up to EML1. Retired in Phase 4 when the electromagnetic mass driver takes over all LOX export.',
   },
   ch4_down: {
     tag: 'SURFACE FUELING · DESCENT',
@@ -232,7 +232,7 @@ export const VIEWS = {
     title: 'Three-Node Unified Methalox Network',
     subtitle: 'LEO (350–420 km) · EML1 (~58,000 km lunar alt.) · Lunar South Pole',
     description:
-      'Co-locates normal-boiling-point liquid oxygen (~90.2 K) and liquid methane (~111 K) at every refueling node so no vehicle must cross a gravity well to pair propellants. Hover any route for telemetry, or click a depot node to inspect.',
+      'Co-locates normal-boiling-point liquid oxygen (~90.2 K) and liquid methane (~111 K) at every refueling node so no vehicle must cross a gravity well to pair propellants. Animated flight frequencies match exact Starship V4 departures per lunar cargo mission—hover any route for telemetry and cadence.',
     marsNote: 'Note: Mars missions depart directly from LEO Depot A (red escape arc) to maximize Earth’s Oberth effect.',
     specs: [
       { k: 'Oxidizer / Fuel', v: '3.55 : 1 (78% LOX / 22% CH₄)' },
@@ -240,12 +240,12 @@ export const VIEWS = {
       { k: 'Cargo via EML1 (P3)', v: '−16% to −22% vs. direct' },
       { k: 'Cargo via EML1 (P4)', v: '−41% to −45% vs. direct' },
       { k: 'Vehicle Baseline', v: 'Starship V4 (~70 m × 9 m)' },
-      { k: 'South Pole ↔ EML1', v: '~2.55 km/s each way' },
+      { k: 'Flight Rate Scale', v: 'Exact per 200 t cargo cycle' },
     ],
     highlights: [
+      { color: 'violet', text: 'Watch Earth → LEO tankers drop from ~13× per cargo flight (P1) to ~8.6× (P2), ~6.9× (P3), and ~4.9× (P4).' },
       { color: 'emerald', text: 'Phase 3 and 4 cargo stages through EML1 (lunar LOX pays descent, saving 16–45% propellant).' },
-      { color: 'cyan', text: 'Lunar LOX is exported up from the South Pole to EML1 (78% of methalox mass).' },
-      { color: 'amber', text: 'Earth methane routes LEO Depot B → EML1 → South Pole (−37% launches vs. direct).' },
+      { color: 'amber', text: 'Bulk methane tankers are far sparser (~1 per 3 cargo in P3; ~1 per 6.5 in P4) thanks to V4 tank size.' },
     ],
   },
   leo: {
@@ -516,4 +516,64 @@ export function getViewForPhase(viewId, phase) {
   }
 
   return base;
+}
+
+// Exact steady-state Starship V4 flight frequency normalized to 1.00 = 1 lunar cargo round-trip (200 t landed, 200 t tanker, 0% loss)
+export const ROUTE_CADENCE = {
+  earth_tanker_up: {
+    1: { rate: 13.13, label: '~12.7–13.6× cargo' },
+    2: { rate: 8.57,  label: '~8.2–8.9× cargo' },
+    3: { rate: 6.93,  label: '~6.9× cargo' },
+    4: { rate: 4.87,  label: '~4.9× cargo' },
+  },
+  earth_tanker_ret: {
+    1: { rate: 13.13, label: '~12.7–13.6× cargo' },
+    2: { rate: 8.57,  label: '~8.2–8.9× cargo' },
+    3: { rate: 6.93,  label: '~6.9× cargo' },
+    4: { rate: 4.87,  label: '~4.9× cargo' },
+  },
+  earth_leo_combined: {
+    1: { rate: 14.13, label: '~13.8–15.6 launches / cargo' },
+    2: { rate: 9.57,  label: '~9.2–10.1 launches / cargo' },
+    3: { rate: 7.93,  label: '~7.9 launches / cargo' },
+    4: { rate: 5.87,  label: '~5.9 launches / cargo' },
+  },
+  earth_cargo_up:       { all: { rate: 1.00, label: '1.0× (baseline)' } },
+  p1_leo_fto:           { 1:   { rate: 1.57, label: '~1.1–2.0× cargo' } },
+  p1_fto_pole:          { 1:   { rate: 1.00, label: '1.0× (baseline)' } },
+  p1_pole_earth_ret:    { 1:   { rate: 1.00, label: '1.0× (baseline)' } },
+  direct_mode_a:        { 2:   { rate: 1.00, label: '1.0× (baseline)' } },
+  cargo_return:         { 2:   { rate: 1.00, label: '1.0× (baseline)' } },
+  p2_ch4_direct:        { 2:   { rate: 0.17, label: '0.17× (1 per 6 cargo)' } },
+  cargo_leo_eml1:       { all: { rate: 1.00, label: '1.0× (baseline)' } },
+  cargo_eml1_pole:      { all: { rate: 1.00, label: '1.0× (baseline)' } },
+  cargo_pole_eml1_ret:  { all: { rate: 1.00, label: '1.0× (baseline)' } },
+  cargo_eml1_earth_ret: { all: { rate: 1.00, label: '1.0× (baseline)' } },
+  ch4_direct: {
+    3: { rate: 0.33, label: '0.33× (1 per 3 cargo)' },
+    4: { rate: 0.15, label: '0.15× (1 per 6.5 cargo)' },
+  },
+  aero_return: {
+    3: { rate: 0.33, label: '0.33× (1 per 3 cargo)' },
+    4: { rate: 0.15, label: '0.15× (1 per 6.5 cargo)' },
+  },
+  lox_up: {
+    3: { rate: 0.40, label: '0.40× (1 per 2.5 cargo)' },
+  },
+  ch4_down: {
+    3: { rate: 0.40, label: '0.40× (1 per 2.5 cargo)' },
+    4: { rate: 0.05, label: '0.05× (1 per 20 cargo)' },
+  },
+  mass_driver: {
+    4: { rate: 62.0, label: '~62 canisters / cargo (~312 t)' },
+  },
+  mars_direct: {
+    all: { rate: 0.35, label: '~0.35× (+4.5 tankers / Mars ship)' },
+  },
+};
+
+export function getRouteCadence(routeKey, phase) {
+  const entry = ROUTE_CADENCE[routeKey];
+  if (!entry) return null;
+  return entry[phase] || entry.all || null;
 }

@@ -4,7 +4,7 @@ import { EffectComposer } from '../vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/postprocessing/OutputPass.js';
-import { PHASES, VIEWS, ROUTE_INFO, getViewForPhase } from './data.js';
+import { PHASES, VIEWS, ROUTE_INFO, getViewForPhase, getRouteCadence } from './data.js';
 import {
   loadPlanetTextures,
   createStainlessTextures,
@@ -400,50 +400,57 @@ function buildCislunarStage(tex, mats) {
   p1FtoGlow.scale.setScalar(3.2);
   stage.add(p1FtoGlow);
 
-  // Moving 3D lunar fleet vehicles (tagged with routeKey for hover tooltips!)
+  // Pooled multi-ship departure scheduler: exact relative flight frequencies per 1 lunar cargo cycle (T_CYCLE = 10 s)!
+  // By Little's Law, simultaneous ships on a curve = rate * transitDur / T_CYCLE.
+  const T_CYCLE = 10.0;
   const tagShip = (ship, routeKey) => {
     ship.traverse((o) => {
       if (o.isMesh) o.userData.routeKey = routeKey;
     });
     return ship;
   };
-  const shipEarthTankerUp    = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.078, detail: 'low' }), 'earth_tanker_up');
-  const shipEarthCargoUp     = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.078, detail: 'low' }), 'earth_cargo_up');
-  const shipEarthTankerRet   = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.074, detail: 'low' }), 'earth_tanker_ret');
-  const shipLeoEml1          = tagShip(createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.105, detail: 'low' }), 'ch4_direct');
-  const shipAeroRet          = tagShip(createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.105, detail: 'low' }), 'aero_return');
-  const shipCargoLeoEml1     = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.108, detail: 'low' }), 'cargo_leo_eml1');
-  const shipCargoEml1Pole    = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.10, detail: 'low' }), 'cargo_eml1_pole');
-  const shipCargoPoleEml1Ret = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.096, detail: 'low' }), 'cargo_pole_eml1_ret');
-  const shipCargoEml1Earth   = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.102, detail: 'low' }), 'cargo_eml1_earth_ret');
-  const shipLunarUp          = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.10, detail: 'low' }), 'lox_up');
-  const shipLunarDn          = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.10, detail: 'low' }), 'ch4_down');
-  const shipDirect           = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.108, detail: 'low' }), 'direct_mode_a');
-  const shipCargoRet         = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.105, detail: 'low' }), 'cargo_return');
-  const shipP2Ch4            = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.10, detail: 'low' }), 'p2_ch4_direct');
-  const shipP1LeoFto         = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.096, detail: 'low' }), 'p1_leo_fto');
-  const shipP1FtoPole        = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.108, detail: 'low' }), 'p1_fto_pole');
-  const shipP1PoleEarthRet   = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.102, detail: 'low' }), 'p1_pole_earth_ret');
-  const shipMarsDep          = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.106, detail: 'low' }), 'mars_direct');
-  const fleetShips = [
-    shipEarthTankerUp, shipEarthCargoUp, shipEarthTankerRet,
-    shipLeoEml1, shipAeroRet,
-    shipCargoLeoEml1, shipCargoEml1Pole, shipCargoPoleEml1Ret, shipCargoEml1Earth,
-    shipLunarUp, shipLunarDn,
-    shipDirect, shipCargoRet, shipP2Ch4,
-    shipP1LeoFto, shipP1FtoPole, shipP1PoleEarthRet,
-    shipMarsDep,
-  ];
-  stage.add(...fleetShips);
+  const fleetShips = [];
+  const createRoutePool = (routeKey, role, baseScale, poolSize, transitDur, phaseOff, opts = {}) => {
+    const ships = [];
+    for (let i = 0; i < poolSize; i++) {
+      const sh = tagShip(createStarshipVehicle(mats, { role, scale: baseScale, detail: 'low' }), routeKey);
+      sh.visible = false;
+      stage.add(sh);
+      fleetShips.push(sh);
+      ships.push(sh);
+    }
+    return { routeKey, baseScale, transitDur, phaseOff, ships, enabled: false, rate: 0, ...opts };
+  };
 
-  // Phase 4 mass-driver stream canisters
+  const routePools = {
+    earth_tanker_up:      createRoutePool('earth_tanker_up',      'tanker',        0.062, 6, 2.4, 0.15),
+    earth_tanker_ret:     createRoutePool('earth_tanker_ret',     'tanker',        0.058, 6, 2.4, 0.55),
+    earth_cargo_up:       createRoutePool('earth_cargo_up',       'crew',          0.072, 2, 2.4, 0.09),
+    p1_leo_fto:           createRoutePool('p1_leo_fto',           'tanker',        0.092, 2, 4.2, 0.22),
+    p1_fto_pole:          createRoutePool('p1_fto_pole',          'crew',          0.106, 2, 8.2, 0.26),
+    p1_pole_earth_ret:    createRoutePool('p1_pole_earth_ret',    'crew',          0.100, 2, 8.2, 0.62),
+    p2_ch4_direct:        createRoutePool('p2_ch4_direct',        'tanker',        0.100, 1, 8.2, 0.03),
+    direct_mode_a:        createRoutePool('direct_mode_a',        'crew',          0.106, 2, 8.2, 0.24),
+    cargo_return:         createRoutePool('cargo_return',         'crew',          0.102, 2, 8.2, 0.60),
+    ch4_direct:           createRoutePool('ch4_direct',           'aerocapture',   0.104, 1, 8.2, 0.08),
+    aero_return:          createRoutePool('aero_return',          'aerocapture',   0.104, 1, 8.2, 0.16, { isAero: true }),
+    cargo_leo_eml1:       createRoutePool('cargo_leo_eml1',       'crew',          0.106, 2, 8.2, 0.28),
+    cargo_eml1_pole:      createRoutePool('cargo_eml1_pole',      'lunar_shuttle', 0.098, 2, 4.6, 0.18),
+    cargo_pole_eml1_ret:  createRoutePool('cargo_pole_eml1_ret',  'lunar_shuttle', 0.094, 2, 4.6, 0.52),
+    cargo_eml1_earth_ret: createRoutePool('cargo_eml1_earth_ret', 'crew',          0.100, 2, 8.2, 0.56),
+    lox_up:               createRoutePool('lox_up',               'lunar_shuttle', 0.100, 1, 4.6, 0.06),
+    ch4_down:             createRoutePool('ch4_down',             'lunar_shuttle', 0.098, 1, 4.6, 0.012),
+    mars_direct:          createRoutePool('mars_direct',          'crew',          0.106, 1, 7.2, 0.10, { isEscape: true }),
+  };
+
+  // Phase 4 mass-driver stream canisters (~62 × 5 t LOX canisters per 200 t cargo mission!)
   const mdStream = [];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 16; i++) {
     const m = new THREE.Mesh(
       new THREE.SphereGeometry(0.11, 8, 8),
       new THREE.MeshBasicMaterial({ color: 0xbae6fd })
     );
-    m.userData.off = i / 10;
+    m.userData.off = i / 16;
     stage.add(m);
     mdStream.push(m);
   }
@@ -1108,12 +1115,66 @@ function buildCislunarStage(tex, mats) {
     ship.quaternion.setFromUnitVectors(upVec, tmpTan.normalize());
   }
 
+  function updatePool(pool, curve, clockT, t) {
+    if (!pool.enabled || !curve || pool.rate <= 0) {
+      for (const sh of pool.ships) sh.visible = false;
+      return;
+    }
+    const period = T_CYCLE / pool.rate;
+    const shifted = clockT + pool.phaseOff * period;
+    const latestIdx = Math.floor(shifted / period);
+    let slot = 0;
+    for (let k = latestIdx; k >= latestIdx - pool.ships.length; k--) {
+      const age = shifted - k * period;
+      if (age < 0) continue;
+      if (age > pool.transitDur) break;
+      if (slot >= pool.ships.length) break;
+      const u = age / pool.transitDur;
+      const sh = pool.ships[slot++];
+      sh.visible = true;
+      placeOnCurve(sh, curve, u);
+
+      // Gentle pop-in / dock fade (or smooth hyperbolic asymptote fade for Mars)
+      let sc = 1.0;
+      if (u < 0.05) sc = Math.max(0.08, u / 0.05);
+      else if (pool.isEscape && u > 0.85) sc = Math.max(0.02, (1 - u) / 0.15);
+      else if (u > 0.95) sc = Math.max(0.08, (1 - u) / 0.05);
+      sh.scale.setScalar(pool.baseScale * sc);
+
+      if (pool.isAero && sh.userData.plasmaMat) {
+        const distEarth = Math.hypot(
+          sh.position.x - geomState.eX,
+          sh.position.y,
+          sh.position.z
+        ) / geomState.eR;
+        const pInt = Math.max(0, Math.min(1, (1.30 - distEarth) / 0.18));
+        sh.userData.plasmaMat.uniforms.uTime.value = t;
+        sh.userData.plasmaMat.uniforms.uIntensity.value = pInt * pInt;
+      }
+    }
+    for (let i = slot; i < pool.ships.length; i++) {
+      pool.ships[i].visible = false;
+    }
+  }
+
+  function setFlowPulse(routeKey, speed, repeats, alpha) {
+    const mat = routeVisualMats.get(routeKey);
+    if (!mat) return;
+    mat.uniforms.uSpeed.value = speed;
+    mat.uniforms.uRepeats.value = repeats;
+    mat.userData.defaultAlpha = alpha;
+    if (hoveredRouteKey !== routeKey) mat.uniforms.uBaseAlpha.value = alpha;
+  }
+
+  let routeClock = 0;
+
   stage.userData = {
     clickTargets,
     getHoverTargets: () => hoverHitTargets,
     fleetShips,
     setHoveredRoute,
     rebuildGeometry,
+    resetRouteClock: () => { routeClock = 0; },
     getLabels: () => geomState.labels || [],
     syncVisibility: (st) => {
       const p = st.phase;
@@ -1152,39 +1213,63 @@ function buildCislunarStage(tex, mats) {
       geomState.arcDirect.visible = p === 2;
       geomState.arcCargoRet.visible = p === 2;
 
-      // Phase 3 & 4: mature EML1-staged cargo & propellant network (always uses aerocapture return)!
+      // Phase 3 & 4: mature EML1-staged cargo & propellant network (always uses aerocapture return)
+      // In Phase 4, the Electromagnetic Mass Driver completely retires chemical LOX export ascents (arcLoxUp)!
       geomState.arcCh4Direct.visible = p >= 3;
       geomState.arcAeroRet.visible = p >= 3;
       geomState.arcCargoLeoEml1.visible = p >= 3;
       geomState.arcCargoEml1Pole.visible = p >= 3;
       geomState.arcCargoPoleEml1Ret.visible = p >= 3;
       geomState.arcCargoEml1Earth.visible = p >= 3;
-      geomState.arcLoxUp.visible = p >= 3;
+      geomState.arcLoxUp.visible = p === 3;
       geomState.arcCh4Dn.visible = p >= 3;
       geomState.arcMD.visible = p >= 4;
       geomState.arcMarsDep.visible = true;
 
-      shipEarthTankerUp.visible = showFlows && !isTrue;
-      shipEarthTankerRet.visible = showFlows && !isTrue;
-      shipEarthCargoUp.visible = showFlows && !isTrue && p >= 1;
-      shipP1LeoFto.visible = showFlows && p === 1;
-      shipP1FtoPole.visible = showFlows && p === 1;
-      shipP1PoleEarthRet.visible = showFlows && p === 1;
-      shipP2Ch4.visible = showFlows && p === 2;
-      shipDirect.visible = showFlows && p === 2;
-      shipCargoRet.visible = showFlows && p === 2;
-      shipLeoEml1.visible = showFlows && p >= 3;
-      shipAeroRet.visible = showFlows && p >= 3;
-      shipCargoLeoEml1.visible = showFlows && p >= 3;
-      shipCargoEml1Pole.visible = showFlows && p >= 3;
-      shipCargoPoleEml1Ret.visible = showFlows && p >= 3;
-      shipCargoEml1Earth.visible = showFlows && p >= 3;
-      shipLunarUp.visible = showFlows && p >= 3;
-      shipLunarDn.visible = showFlows && p >= 3;
-      shipMarsDep.visible = showFlows;
+      // Configure exact per-phase flight rates & matching directional shader pulse cadences!
+      const cfg = (key, active) => {
+        const pool = routePools[key];
+        const cad = getRouteCadence(key, p);
+        pool.enabled = showFlows && active && !!cad;
+        pool.rate = cad ? cad.rate : 0;
+        if (!pool.enabled) pool.ships.forEach((sh) => (sh.visible = false));
+      };
+      cfg('earth_tanker_up',      !isTrue);
+      cfg('earth_tanker_ret',     !isTrue);
+      cfg('earth_cargo_up',       !isTrue && p >= 1);
+      cfg('p1_leo_fto',           p === 1);
+      cfg('p1_fto_pole',          p === 1);
+      cfg('p1_pole_earth_ret',    p === 1);
+      cfg('p2_ch4_direct',        p === 2);
+      cfg('direct_mode_a',        p === 2);
+      cfg('cargo_return',         p === 2);
+      cfg('ch4_direct',           p >= 3);
+      cfg('aero_return',          p >= 3);
+      cfg('cargo_leo_eml1',       p >= 3);
+      cfg('cargo_eml1_pole',      p >= 3);
+      cfg('cargo_pole_eml1_ret',  p >= 3);
+      cfg('cargo_eml1_earth_ret', p >= 3);
+      cfg('lox_up',               p === 3);
+      cfg('ch4_down',             p >= 3);
+      cfg('mars_direct',          true);
+
+      // Scale shader pulse density & speed visually with each phase's exact traffic intensity
+      const tkRate = routePools.earth_tanker_up.rate || 6.9;
+      setFlowPulse('earth_tanker_up',  0.22 + tkRate * 0.055, Math.max(2.0, tkRate * 0.34), 0.34 + Math.min(0.24, tkRate * 0.016));
+      setFlowPulse('earth_tanker_ret', 0.20 + tkRate * 0.050, Math.max(2.0, tkRate * 0.32), 0.22 + Math.min(0.18, tkRate * 0.012));
+      setFlowPulse('earth_cargo_up',   0.26, 1.0, 0.34);
+      setFlowPulse('p1_leo_fto',       0.32, 2.0, 0.42);
+      setFlowPulse('p2_ch4_direct',    0.10, 1.0, 0.20);
+      setFlowPulse('ch4_direct',       p >= 4 ? 0.11 : 0.16, p >= 4 ? 1.0 : 2.0, p >= 4 ? 0.20 : 0.28);
+      setFlowPulse('aero_return',      p >= 4 ? 0.10 : 0.15, p >= 4 ? 1.0 : 2.0, p >= 4 ? 0.18 : 0.24);
+      setFlowPulse('lox_up',           0.24, 2.0, 0.34);
+      setFlowPulse('ch4_down',         p >= 4 ? 0.09 : 0.22, p >= 4 ? 1.0 : 2.0, p >= 4 ? 0.18 : 0.30);
+      setFlowPulse('mars_direct',      0.16, 2.0, 0.32);
+
       mdStream.forEach((m) => (m.visible = showFlows && p >= 4));
     },
     update: (dt, t, st) => {
+      routeClock += dt;
       earthMesh.rotation.y += dt * 0.065;
       earthClouds.rotation.y += dt * 0.082;
       earthMat.uniforms.uCloudOffset.value = wrap01((earthClouds.rotation.y - earthMesh.rotation.y) / (Math.PI * 2));
@@ -1197,49 +1282,36 @@ function buildCislunarStage(tex, mats) {
       flowMats.forEach((m) => (m.uniforms.uTime.value = t));
       if (geomState.gravityMat) geomState.gravityMat.uniforms.uTime.value = t;
 
-      if (shipEarthTankerUp.visible) placeOnCurve(shipEarthTankerUp, geomState.curveEarthTankerUp, t * 0.42);
-      if (shipEarthCargoUp.visible) placeOnCurve(shipEarthCargoUp, geomState.curveEarthCargoUp, t * 0.34 + 0.35);
-      if (shipEarthTankerRet.visible) placeOnCurve(shipEarthTankerRet, geomState.curveEarthTankerRet, t * 0.42 + 0.6);
-      if (shipP1LeoFto.visible) placeOnCurve(shipP1LeoFto, geomState.curveP1LeoFto, t * 0.24);
-      if (shipP1FtoPole.visible) placeOnCurve(shipP1FtoPole, geomState.curveP1FtoPole, t * 0.105 + 0.28);
-      if (shipP1PoleEarthRet.visible) placeOnCurve(shipP1PoleEarthRet, geomState.curveP1PoleEarthRet, t * 0.095 + 0.72);
+      // Subtle cadence-scaled pulse on the single short purple True-Scale Earth-LEO link
+      if (geomState.isTrueScale && geomState.arcEarthLeoTrueMat && hoveredRouteKey !== 'earth_leo_combined') {
+        const cad = getRouteCadence('earth_tanker_up', st.phase);
+        const freq = cad ? cad.rate * 0.65 : 4.0;
+        const pWave = 0.85 + 0.15 * Math.sin(t * freq);
+        geomState.arcEarthLeoTrueMat.color.setRGB(0.66 * pWave, 0.33 * pWave, 0.97 * pWave);
+      }
 
-      if (shipLeoEml1.visible) placeOnCurve(shipLeoEml1, geomState.curveCh4Direct, t * 0.11);
-      if (shipAeroRet.visible) {
-        const u = wrap01(t * 0.11 + 0.5);
-        placeOnCurve(shipAeroRet, geomState.curveAeroRet, u);
-        // Flash plasma bow-shock physically when grazing Earth's upper atmosphere!
-        const distEarth = Math.hypot(
-          shipAeroRet.position.x - geomState.eX,
-          shipAeroRet.position.y,
-          shipAeroRet.position.z
-        ) / geomState.eR;
-        const pInt = Math.max(0, Math.min(1, (1.30 - distEarth) / 0.18));
-        if (shipAeroRet.userData.plasmaMat) {
-          shipAeroRet.userData.plasmaMat.uniforms.uTime.value = t;
-          shipAeroRet.userData.plasmaMat.uniforms.uIntensity.value = pInt * pInt;
-        }
-      }
-      if (shipCargoLeoEml1.visible) placeOnCurve(shipCargoLeoEml1, geomState.curveCargoLeoEml1, t * 0.105 + 0.25);
-      if (shipCargoEml1Pole.visible) placeOnCurve(shipCargoEml1Pole, geomState.curveCargoEml1Pole, t * 0.21 + 0.15);
-      if (shipCargoPoleEml1Ret.visible) placeOnCurve(shipCargoPoleEml1Ret, geomState.curveCargoPoleEml1Ret, t * 0.21 + 0.65);
-      if (shipCargoEml1Earth.visible) placeOnCurve(shipCargoEml1Earth, geomState.curveCargoEml1Earth, t * 0.10 + 0.72);
-      if (shipLunarUp.visible) placeOnCurve(shipLunarUp, geomState.curveLoxUp, t * 0.22);
-      if (shipLunarDn.visible) placeOnCurve(shipLunarDn, geomState.curveCh4Dn, t * 0.22 + 0.5);
-      if (shipDirect.visible) placeOnCurve(shipDirect, geomState.curveDirect, t * 0.095 + 0.2);
-      if (shipCargoRet.visible) placeOnCurve(shipCargoRet, geomState.curveCargoRet, t * 0.095 + 0.68);
-      if (shipP2Ch4.visible) placeOnCurve(shipP2Ch4, geomState.curveP2Ch4, t * 0.12);
-      if (shipMarsDep.visible) {
-        const u = wrap01(t * 0.13 + 0.15);
-        placeOnCurve(shipMarsDep, geomState.curveMarsDep, u);
-        // Smoothly taper ship scale as it vanishes down the hyperbolic asymptote toward Mars
-        const fade = u > 0.88 ? Math.max(0.01, (1 - u) / 0.12) : 1.0;
-        shipMarsDep.scale.setScalar(0.106 * fade);
-      }
+      updatePool(routePools.earth_tanker_up,      geomState.curveEarthTankerUp,    routeClock, t);
+      updatePool(routePools.earth_tanker_ret,     geomState.curveEarthTankerRet,   routeClock, t);
+      updatePool(routePools.earth_cargo_up,       geomState.curveEarthCargoUp,     routeClock, t);
+      updatePool(routePools.p1_leo_fto,           geomState.curveP1LeoFto,         routeClock, t);
+      updatePool(routePools.p1_fto_pole,          geomState.curveP1FtoPole,        routeClock, t);
+      updatePool(routePools.p1_pole_earth_ret,    geomState.curveP1PoleEarthRet,   routeClock, t);
+      updatePool(routePools.p2_ch4_direct,        geomState.curveP2Ch4,            routeClock, t);
+      updatePool(routePools.direct_mode_a,        geomState.curveDirect,           routeClock, t);
+      updatePool(routePools.cargo_return,         geomState.curveCargoRet,         routeClock, t);
+      updatePool(routePools.ch4_direct,           geomState.curveCh4Direct,        routeClock, t);
+      updatePool(routePools.aero_return,          geomState.curveAeroRet,          routeClock, t);
+      updatePool(routePools.cargo_leo_eml1,       geomState.curveCargoLeoEml1,     routeClock, t);
+      updatePool(routePools.cargo_eml1_pole,      geomState.curveCargoEml1Pole,    routeClock, t);
+      updatePool(routePools.cargo_pole_eml1_ret,  geomState.curveCargoPoleEml1Ret, routeClock, t);
+      updatePool(routePools.cargo_eml1_earth_ret, geomState.curveCargoEml1Earth,   routeClock, t);
+      updatePool(routePools.lox_up,               geomState.curveLoxUp,            routeClock, t);
+      updatePool(routePools.ch4_down,             geomState.curveCh4Dn,            routeClock, t);
+      updatePool(routePools.mars_direct,          geomState.curveMarsDep,          routeClock, t);
 
       if (st.phase >= 4 && st.showFlows) {
         mdStream.forEach((m) => {
-          const u = wrap01(m.userData.off + t * 0.45);
+          const u = wrap01(m.userData.off + routeClock * 0.72);
           geomState.curveMD.getPointAt(u, m.position);
         });
       }
@@ -1601,6 +1673,8 @@ async function bootstrap() {
   document.querySelectorAll('.phase-btn').forEach((btn) =>
     btn.addEventListener('click', () => {
       state.phase = Number(btn.dataset.phase);
+      stages.cislunar.userData.resetRouteClock();
+      hideRouteTooltip();
       // If user drops to Phase 1 or 2 while viewing EML1 (not yet built), return cleanly to Cislunar Overview
       if (!isViewAvailable(state.view, state.phase)) {
         switchView('cislunar');
@@ -1678,13 +1752,16 @@ async function bootstrap() {
   function showRouteTooltip(key, clientX, clientY) {
     const info = ROUTE_INFO[key];
     if (!info) { hideRouteTooltip(); return; }
-    if (activeTooltipKey !== key) {
-      activeTooltipKey = key;
+    const cacheKey = `${key}:p${state.phase}`;
+    if (activeTooltipKey !== cacheKey) {
+      activeTooltipKey = cacheKey;
+      const cad = getRouteCadence(key, state.phase);
+      const cadHtml = cad ? `<span class="rt-pill rt-cadence">Cadence: ${cad.label}</span>` : '';
       routeTooltip.style.borderLeftColor = info.color;
       routeTooltip.innerHTML =
         `<div class="rt-tag" style="color:${info.color}">${info.tag}</div>` +
         `<div class="rt-title">${info.title}</div>` +
-        `<div class="rt-pills">${info.pills.map((p) => `<span class="rt-pill">${p}</span>`).join('')}</div>` +
+        `<div class="rt-pills">${info.pills.map((p) => `<span class="rt-pill">${p}</span>`).join('')}${cadHtml}</div>` +
         `<div class="rt-desc">${info.desc}</div>`;
     }
     routeTooltip.classList.add('visible');

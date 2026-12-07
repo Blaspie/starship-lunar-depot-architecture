@@ -820,6 +820,13 @@ html, body {
   padding: 1.5px 5px;
 }
 
+.rt-pill.rt-cadence {
+  color: #e0f2fe;
+  background: rgba(14, 116, 144, 0.36);
+  border-color: rgba(56, 189, 248, 0.5);
+  font-weight: 600;
+}
+
 .rt-desc {
   font-size: 10.5px;
   line-height: 1.4;
