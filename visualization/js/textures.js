@@ -388,8 +388,8 @@ export function createMoonTextures() {
 
 // Starship 304L brushed stainless steel barrel-ring texture
 export function createStainlessTextures() {
-  const w = 512;
-  const h = 512;
+  const w = 1024;
+  const h = 1024;
   const diffC = document.createElement('canvas');
   const bumpC = document.createElement('canvas');
   const roughC = document.createElement('canvas');
@@ -400,45 +400,87 @@ export function createStainlessTextures() {
   const rctx = roughC.getContext('2d');
 
   const rand = mulberry32(991);
-  const rings = 16;
+  // ~30 stacked 1.8 m 304L stainless steel rings matching Starship V4's ~53 m barrel!
+  const rings = 30;
   const rh = h / rings;
 
   for (let i = 0; i < rings; i++) {
     const y = i * rh;
-    const shade = 198 + Math.floor((rand() - 0.5) * 26);
-    const rVal = 66 + Math.floor((rand() - 0.5) * 24);
-    dctx.fillStyle = `rgb(${shade},${shade + 2},${shade + 6})`;
-    dctx.fillRect(0, y, w, rh);
+    // Slight ring-to-ring metallic tone & mirror polish variation (authentic SpaceX cold-rolled 304L)
+    const shade = 208 + Math.floor((rand() - 0.5) * 28);
+    const tintB = shade + 6 + Math.floor((rand() - 0.5) * 6);
+    const tintR = shade - 2 + Math.floor((rand() - 0.5) * 6);
+    const rVal = 48 + Math.floor((rand() - 0.5) * 26); // sleek gleaming mirror-satin finish
+    dctx.fillStyle = `rgb(${tintR},${shade + 2},${tintB})`;
+    dctx.fillRect(0, y, w, rh + 1);
     rctx.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
-    rctx.fillRect(0, y, w, rh);
-    bctx.fillStyle = `rgb(${124 + Math.floor((rand() - 0.5) * 14)},128,128)`;
-    bctx.fillRect(0, y, w, rh);
+    rctx.fillRect(0, y, w, rh + 1);
+    bctx.fillStyle = `rgb(${128 + Math.floor((rand() - 0.5) * 10)},128,128)`;
+    bctx.fillRect(0, y, w, rh + 1);
 
-    // Subtle circumferential brushing streaks
-    for (let s = 0; s < 14; s++) {
-      const sy = y + rand() * rh;
-      const alpha = 0.04 + rand() * 0.05;
-      dctx.fillStyle = rand() > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(80,90,105,${alpha})`;
-      dctx.fillRect(0, sy, w, 1.2);
+    // Subtle circumferential oil-canning / panel roll ripples (gives real Starship light play!)
+    for (let p = 0; p < 10; p++) {
+      const px = rand() * w;
+      const pw = 50 + rand() * 140;
+      const g = dctx.createLinearGradient(px, y, px + pw, y);
+      const wave = (rand() - 0.5) * 0.09;
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.5, wave > 0 ? `rgba(245,250,255,${wave})` : `rgba(55,65,80,${-wave})`);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      dctx.fillStyle = g;
+      dctx.fillRect(px, y + 2, pw, rh - 3);
+      const bg = bctx.createLinearGradient(px, y, px + pw, y);
+      bg.addColorStop(0, 'rgba(128,128,128,0)');
+      bg.addColorStop(0.5, wave > 0 ? 'rgba(165,165,165,0.22)' : 'rgba(92,92,92,0.22)');
+      bg.addColorStop(1, 'rgba(128,128,128,0)');
+      bctx.fillStyle = bg;
+      bctx.fillRect(px, y + 2, pw, rh - 3);
     }
 
-    // Horizontal weld seam between stacked steel rings
-    dctx.fillStyle = 'rgba(72,78,88,0.55)';
-    dctx.fillRect(0, y, w, 2);
-    dctx.fillStyle = 'rgba(235,240,248,0.35)';
-    dctx.fillRect(0, y + 2, w, 1);
+    // Fine circumferential brushing streaks
+    for (let s = 0; s < 18; s++) {
+      const sy = y + rand() * rh;
+      const alpha = 0.03 + rand() * 0.045;
+      dctx.fillStyle = rand() > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(70,82,98,${alpha})`;
+      dctx.fillRect(0, sy, w, 1.0);
+    }
 
-    bctx.fillStyle = 'rgb(70,70,70)';
-    bctx.fillRect(0, y, w, 2);
-    rctx.fillStyle = 'rgb(145,145,145)';
-    rctx.fillRect(0, y, w, 2);
+    // Heat-affected laser/TIG weld seam zone between stacked rings
+    const haz = dctx.createLinearGradient(0, y - 3, 0, y + 6);
+    haz.addColorStop(0, 'rgba(110,95,78,0)');
+    haz.addColorStop(0.45, 'rgba(98,86,74,0.22)');
+    haz.addColorStop(1, 'rgba(110,95,78,0)');
+    dctx.fillStyle = haz;
+    dctx.fillRect(0, Math.max(0, y - 3), w, 9);
 
-    // Vertical weld line staggered per ring
-    const vx = Math.floor(((i * 0.37) % 1) * w);
-    dctx.fillStyle = 'rgba(90,95,104,0.35)';
-    dctx.fillRect(vx, y, 2, rh);
-    bctx.fillStyle = 'rgb(95,95,95)';
-    bctx.fillRect(vx, y, 2, rh);
+    dctx.fillStyle = 'rgba(58,64,74,0.68)';
+    dctx.fillRect(0, y, w, 1.8);
+    dctx.fillStyle = 'rgba(242,247,255,0.45)';
+    dctx.fillRect(0, y + 1.8, w, 1.0);
+
+    bctx.fillStyle = 'rgb(64,64,64)';
+    bctx.fillRect(0, y, w, 2.0);
+    bctx.fillStyle = 'rgb(168,168,168)';
+    bctx.fillRect(0, y + 2.0, w, 1.0);
+    rctx.fillStyle = 'rgb(160,160,160)';
+    rctx.fillRect(0, y, w, 2.2);
+
+    // Subtle internal stringer weld dot rows on structural barrel rings
+    if (i % 2 === 0) {
+      dctx.fillStyle = 'rgba(85,95,110,0.16)';
+      for (let sx = 0; sx < w; sx += 16) {
+        dctx.fillRect(sx, y + 4, 1.5, rh - 6);
+      }
+    }
+
+    // Staggered vertical seam weld per ring
+    const vx = Math.floor(((i * 0.371 + 0.12) % 1) * w);
+    dctx.fillStyle = 'rgba(72,78,88,0.42)';
+    dctx.fillRect(vx, y, 2.2, rh);
+    bctx.fillStyle = 'rgb(88,88,88)';
+    bctx.fillRect(vx, y, 2.2, rh);
+    rctx.fillStyle = 'rgb(155,155,155)';
+    rctx.fillRect(vx, y, 2.5, rh);
   }
 
   const map = new THREE.CanvasTexture(diffC);
@@ -447,28 +489,137 @@ export function createStainlessTextures() {
   map.colorSpace = THREE.SRGBColorSpace;
   [map, bumpMap, roughnessMap].forEach((t) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 4;
+    t.anisotropy = 8;
   });
   return { map, bumpMap, roughnessMap };
 }
 
-// Photovoltaic deep-navy solar array grid
+// Photorealistic interlocking SpaceX hexagonal black ceramic heat-shield tile PBR set (1024×1024)
+export function createHeatShieldTextures() {
+  const w = 1024;
+  const h = 1024;
+  const diffC = document.createElement('canvas');
+  const bumpC = document.createElement('canvas');
+  const roughC = document.createElement('canvas');
+  diffC.width = bumpC.width = roughC.width = w;
+  diffC.height = bumpC.height = roughC.height = h;
+  const dctx = diffC.getContext('2d');
+  const bctx = bumpC.getContext('2d');
+  const rctx = roughC.getContext('2d');
+
+  // Deep gap substrate (white-grey ablative felt barely showing in thin seams!)
+  dctx.fillStyle = '#0e1116';
+  dctx.fillRect(0, 0, w, h);
+  bctx.fillStyle = '#181818';
+  bctx.fillRect(0, 0, w, h);
+  rctx.fillStyle = '#e6e6e6';
+  rctx.fillRect(0, 0, w, h);
+
+  const rand = mulberry32(4042);
+  // Tile dimensions tuned so wrapping is visually seamless
+  const cols = 32;
+  const dx = w / cols; // 32 px
+  const rad = dx / 1.5; // ~21.3 px
+  const dy = Math.sqrt(3) * rad; // ~36.95 px
+  const rows = Math.ceil(h / dy) + 2;
+
+  const traceHex = (ctx, cx, cy, r) => {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      const px = cx + r * Math.cos(a);
+      const py = cy + r * Math.sin(a);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  };
+
+  for (let col = -1; col <= cols + 1; col++) {
+    for (let row = -1; row <= rows; row++) {
+      const cx = col * dx;
+      const cy = row * dy + ((col & 1) ? dy * 0.5 : 0);
+      const u = rand();
+      // Realistic ceramic silica tile shade variation + rare fresh/scuffed replacement tile!
+      let base = 42 + Math.floor((rand() - 0.5) * 18);
+      let warm = 0;
+      if (u > 0.955) {
+        base = 74 + Math.floor(rand() * 18); // lighter grey replacement/thermal-test tile
+      } else if (u < 0.05) {
+        base = 26;
+      } else if (u > 0.82) {
+        warm = 8; // subtle reentry brownish-oxide dust tint
+      }
+      const tr = rad * 0.895;
+
+      traceHex(dctx, cx, cy, tr);
+      dctx.fillStyle = `rgb(${base + warm},${base + 3},${base + 8})`;
+      dctx.fill();
+      // Subtle specular bevel catch on tile top edges so individual hexagons gleam in orbit
+      dctx.strokeStyle = `rgba(${base + 42},${base + 46},${base + 54},0.48)`;
+      dctx.lineWidth = 1.2;
+      dctx.stroke();
+
+      // Raised pillowed tile bump
+      traceHex(bctx, cx, cy, tr);
+      const bh = 185 + Math.floor((rand() - 0.5) * 38);
+      bctx.fillStyle = `rgb(${bh},${bh},${bh})`;
+      bctx.fill();
+      bctx.strokeStyle = 'rgb(40,40,40)';
+      bctx.lineWidth = 1.8;
+      bctx.stroke();
+
+      // Per-tile ceramic matte/satin roughness variation (makes tiles sparkle individually in orbit!)
+      traceHex(rctx, cx, cy, tr);
+      const rv = 122 + Math.floor((rand() - 0.5) * 58);
+      rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
+      rctx.fill();
+    }
+  }
+
+  // Subtle longitudinal reentry plasma streaking across tile field
+  for (let s = 0; s < 36; s++) {
+    const sx = rand() * w;
+    const sw = 12 + rand() * 44;
+    const sg = dctx.createLinearGradient(sx, 0, sx + sw, 0);
+    const a = 0.03 + rand() * 0.045;
+    sg.addColorStop(0, 'rgba(130,118,108,0)');
+    sg.addColorStop(0.5, `rgba(145,132,120,${a})`);
+    sg.addColorStop(1, 'rgba(130,118,108,0)');
+    dctx.fillStyle = sg;
+    dctx.fillRect(sx, 0, sw, h);
+  }
+
+  const map = new THREE.CanvasTexture(diffC);
+  const bumpMap = new THREE.CanvasTexture(bumpC);
+  const roughnessMap = new THREE.CanvasTexture(roughC);
+  map.colorSpace = THREE.SRGBColorSpace;
+  [map, bumpMap, roughnessMap].forEach((t) => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(2.0, 4.0);
+    t.anisotropy = 8;
+  });
+  return { map, bumpMap, roughnessMap };
+}
+
+// High-detail photovoltaic deep-navy solar array grid (1024×512 with busbars & gold traces)
 export function createSolarPanelTexture() {
-  const w = 512;
-  const h = 256;
+  const w = 1024;
+  const h = 512;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   const ctx = c.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, w, h);
-  g.addColorStop(0, '#0a1f44');
-  g.addColorStop(0.5, '#12366e');
-  g.addColorStop(1, '#081a38');
+  g.addColorStop(0, '#071736');
+  g.addColorStop(0.45, '#103169');
+  g.addColorStop(0.75, '#0b2450');
+  g.addColorStop(1, '#06142e');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
-  // Cell matrix
-  ctx.strokeStyle = 'rgba(148, 197, 255, 0.32)';
+  // Fine triple-junction cell matrix
+  ctx.strokeStyle = 'rgba(148, 197, 255, 0.28)';
   ctx.lineWidth = 1;
   for (let x = 0; x <= w; x += 16) {
     ctx.beginPath();
@@ -482,78 +633,98 @@ export function createSolarPanelTexture() {
     ctx.lineTo(w, y);
     ctx.stroke();
   }
-  // Major panel frames
-  ctx.strokeStyle = 'rgba(215, 228, 245, 0.65)';
-  ctx.lineWidth = 2.5;
-  for (let x = 0; x <= w; x += 64) {
+  // Subtle copper/gold silver-interconnect busbars
+  ctx.fillStyle = 'rgba(218, 180, 108, 0.42)';
+  for (let y = 15; y < h; y += 32) {
+    ctx.fillRect(0, y, w, 1.5);
+  }
+  // Major rigid panel blanket hinge seams
+  ctx.strokeStyle = 'rgba(218, 230, 245, 0.72)';
+  ctx.lineWidth = 3.5;
+  for (let x = 0; x <= w; x += 128) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, h);
     ctx.stroke();
   }
-  ctx.strokeRect(1, 1, w - 2, h - 2);
+  ctx.strokeRect(2, 2, w - 4, h - 4);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
 
 // White finned thermal radiator texture
 export function createRadiatorTexture() {
-  const w = 256;
-  const h = 256;
+  const w = 512;
+  const h = 512;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#dde5ee';
+  ctx.fillStyle = '#e3eaf2';
   ctx.fillRect(0, 0, w, h);
-  for (let y = 0; y < h; y += 8) {
-    ctx.fillStyle = 'rgba(130,148,168,0.45)';
-    ctx.fillRect(0, y, w, 1.5);
+  for (let y = 0; y < h; y += 10) {
+    ctx.fillStyle = 'rgba(116,136,158,0.42)';
+    ctx.fillRect(0, y, w, 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillRect(0, y + 2, w, 1.2);
   }
-  ctx.strokeStyle = '#9aaaba';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#8b9db0';
+  ctx.lineWidth = 4;
   for (let x = 0; x <= w; x += 64) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, h);
     ctx.stroke();
   }
+  // Top & bottom coolant header band
+  ctx.fillStyle = '#c4d0dd';
+  ctx.fillRect(0, 0, w, 16);
+  ctx.fillRect(0, h - 16, w, 16);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 6;
   return tex;
 }
 
-// Quilted Whipple MMOD armor texture
+// High-res quilted Whipple micrometeoroid & debris bumper armor texture (512×512)
 export function createWhippleTexture() {
-  const w = 256;
-  const h = 256;
+  const w = 512;
+  const h = 512;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#adb8c5';
+  ctx.fillStyle = '#b4c0ce';
   ctx.fillRect(0, 0, w, h);
-  const step = 32;
-  ctx.strokeStyle = 'rgba(65,75,88,0.55)';
-  ctx.lineWidth = 2;
+  const step = 64;
   for (let y = 0; y < h; y += step) {
     for (let x = 0; x < w; x += step) {
-      ctx.strokeRect(x + 1, y + 1, step - 2, step - 2);
-      ctx.fillStyle = 'rgba(235,242,250,0.42)';
-      ctx.fillRect(x + 4, y + 4, 4, 4);
-      ctx.fillStyle = 'rgba(70,80,94,0.6)';
-      ctx.beginPath();
-      ctx.arc(x + 5, y + 5, 1.5, 0, Math.PI * 2);
-      ctx.arc(x + step - 5, y + step - 5, 1.5, 0, Math.PI * 2);
-      ctx.fill();
+      const g = ctx.createLinearGradient(x, y, x + step, y + step);
+      g.addColorStop(0, '#c8d3e0');
+      g.addColorStop(0.5, '#b2bfcd');
+      g.addColorStop(1, '#98a6b6');
+      ctx.fillStyle = g;
+      ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+      ctx.strokeStyle = 'rgba(55,65,78,0.68)';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(x + 1.5, y + 1.5, step - 3, step - 3);
+      // Four corner stand-off fasteners
+      ctx.fillStyle = 'rgba(52,62,74,0.75)';
+      [[8, 8], [step - 8, 8], [8, step - 8], [step - 8, step - 8]].forEach(([fx, fy]) => {
+        ctx.beginPath();
+        ctx.arc(x + fx, y + fy, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      });
     }
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1.5, 3.0);
+  tex.anisotropy = 8;
   return tex;
 }
 

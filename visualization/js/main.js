@@ -8,6 +8,7 @@ import { PHASES, VIEWS, ROUTE_INFO, getViewForPhase } from './data.js';
 import {
   loadPlanetTextures,
   createStainlessTextures,
+  createHeatShieldTextures,
   createSolarPanelTexture,
   createRadiatorTexture,
   createWhippleTexture,
@@ -62,33 +63,56 @@ controls.zoomSpeed = 0.9;
 controls.minDistance = 4;
 controls.maxDistance = 360;
 
-// Procedural metallic reflection environment (gives brushed 304L Starship steel crisp specular glint)
+// Rich orbital reflection environment (gives brushed 304L Starship V4 steel dramatic Earthshine & solar glints!)
 function buildSpaceEnvMap() {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x060b14);
+  envScene.background = new THREE.Color(0x050912);
+
+  // Intense solar key bounce + warm corona fill
   const sunPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(32, 32),
-    new THREE.MeshBasicMaterial({ color: 0xfff8e7, side: THREE.DoubleSide })
+    new THREE.CircleGeometry(18, 24),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.28, 2.05), side: THREE.DoubleSide })
   );
-  sunPanel.position.set(50, 35, 38);
+  sunPanel.position.set(54, 38, 42);
   sunPanel.lookAt(0, 0, 0);
   envScene.add(sunPanel);
-  const earthBounce = new THREE.Mesh(
-    new THREE.PlaneGeometry(75, 75),
-    new THREE.MeshBasicMaterial({ color: 0x1d4e89, side: THREE.DoubleSide })
+
+  // Bright orbital cloud-deck & azure ocean Earth albedo bounce below
+  const earthOcean = new THREE.Mesh(
+    new THREE.CircleGeometry(72, 36),
+    new THREE.MeshBasicMaterial({ color: 0x2665a8, side: THREE.DoubleSide })
   );
-  earthBounce.position.set(0, -42, 0);
-  earthBounce.rotation.x = -Math.PI / 2;
-  envScene.add(earthBounce);
+  earthOcean.position.set(0, -34, 0);
+  earthOcean.rotation.x = -Math.PI / 2;
+  envScene.add(earthOcean);
+
+  const cloudBand = new THREE.Mesh(
+    new THREE.PlaneGeometry(88, 28),
+    new THREE.MeshBasicMaterial({ color: 0xbdd8f2, side: THREE.DoubleSide })
+  );
+  cloudBand.position.set(8, -28, 18);
+  cloudBand.rotation.x = -Math.PI / 2 + 0.18;
+  envScene.add(cloudBand);
+
+  // Crisp cyan-blue atmospheric horizon limb band wrapping lower equator (key to real orbital chrome look!)
+  const horizonRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(64, 64, 14, 36, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x67b8ff, side: THREE.BackSide })
+  );
+  horizonRing.position.y = -12;
+  envScene.add(horizonRing);
+
+  // Soft cool lunar/starlight rim card on dark flank so shadows retain crisp metallic form
   const rimPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(40, 24),
-    new THREE.MeshBasicMaterial({ color: 0x334e70, side: THREE.DoubleSide })
+    new THREE.PlaneGeometry(52, 28),
+    new THREE.MeshBasicMaterial({ color: 0x4b6a8f, side: THREE.DoubleSide })
   );
-  rimPanel.position.set(-48, 12, -32);
+  rimPanel.position.set(-52, 16, -34);
   rimPanel.lookAt(0, 0, 0);
   envScene.add(rimPanel);
-  const rt = pmrem.fromScene(envScene, 0.04);
+
+  const rt = pmrem.fromScene(envScene, 0.032);
   pmrem.dispose();
   return rt.texture;
 }
@@ -383,23 +407,23 @@ function buildCislunarStage(tex, mats) {
     });
     return ship;
   };
-  const shipEarthTankerUp    = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.10 }), 'earth_tanker_up');
-  const shipEarthCargoUp     = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.10 }), 'earth_cargo_up');
-  const shipEarthTankerRet   = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.095 }), 'earth_tanker_ret');
-  const shipLeoEml1          = tagShip(createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.14 }), 'ch4_direct');
-  const shipAeroRet          = tagShip(createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.14 }), 'aero_return');
-  const shipCargoLeoEml1     = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.14 }), 'cargo_leo_eml1');
-  const shipCargoEml1Pole    = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.13 }), 'cargo_eml1_pole');
-  const shipCargoPoleEml1Ret = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.125 }), 'cargo_pole_eml1_ret');
-  const shipCargoEml1Earth   = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.135 }), 'cargo_eml1_earth_ret');
-  const shipLunarUp          = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.13 }), 'lox_up');
-  const shipLunarDn          = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.13 }), 'ch4_down');
-  const shipDirect           = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.14 }), 'direct_mode_a');
-  const shipCargoRet         = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.14 }), 'cargo_return');
-  const shipP2Ch4            = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.13 }), 'p2_ch4_direct');
-  const shipP1LeoFto         = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.125 }), 'p1_leo_fto');
-  const shipP1FtoPole        = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.14 }), 'p1_fto_pole');
-  const shipP1PoleEarthRet   = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.135 }), 'p1_pole_earth_ret');
+  const shipEarthTankerUp    = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.078, detail: 'low' }), 'earth_tanker_up');
+  const shipEarthCargoUp     = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.078, detail: 'low' }), 'earth_cargo_up');
+  const shipEarthTankerRet   = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.074, detail: 'low' }), 'earth_tanker_ret');
+  const shipLeoEml1          = tagShip(createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.105, detail: 'low' }), 'ch4_direct');
+  const shipAeroRet          = tagShip(createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.105, detail: 'low' }), 'aero_return');
+  const shipCargoLeoEml1     = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.108, detail: 'low' }), 'cargo_leo_eml1');
+  const shipCargoEml1Pole    = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.10, detail: 'low' }), 'cargo_eml1_pole');
+  const shipCargoPoleEml1Ret = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.096, detail: 'low' }), 'cargo_pole_eml1_ret');
+  const shipCargoEml1Earth   = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.102, detail: 'low' }), 'cargo_eml1_earth_ret');
+  const shipLunarUp          = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.10, detail: 'low' }), 'lox_up');
+  const shipLunarDn          = tagShip(createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.10, detail: 'low' }), 'ch4_down');
+  const shipDirect           = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.108, detail: 'low' }), 'direct_mode_a');
+  const shipCargoRet         = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.105, detail: 'low' }), 'cargo_return');
+  const shipP2Ch4            = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.10, detail: 'low' }), 'p2_ch4_direct');
+  const shipP1LeoFto         = tagShip(createStarshipVehicle(mats, { role: 'tanker', scale: 0.096, detail: 'low' }), 'p1_leo_fto');
+  const shipP1FtoPole        = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.108, detail: 'low' }), 'p1_fto_pole');
+  const shipP1PoleEarthRet   = tagShip(createStarshipVehicle(mats, { role: 'crew', scale: 0.102, detail: 'low' }), 'p1_pole_earth_ret');
   const fleetShips = [
     shipEarthTankerUp, shipEarthCargoUp, shipEarthTankerRet,
     shipLeoEml1, shipAeroRet,
@@ -999,8 +1023,8 @@ function buildCislunarStage(tex, mats) {
 
     const leoLabelY = leoNodePt.y + (isTrueScale ? 4.4 : 3.4);
     const labels = [
-      { pos: new THREE.Vector3(leoNodePt.x - (isTrueScale ? 0 : 2.6), leoLabelY, leoNodePt.z), text: 'LEO Depot', sub: '~2,300 t · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo', phaseMax: 1 },
-      { pos: new THREE.Vector3(leoNodePt.x, leoLabelY, leoNodePt.z), text: 'Dual LEO Depots', sub: '2× 2,300 t · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo', phaseMin: 2 },
+      { pos: new THREE.Vector3(leoNodePt.x - (isTrueScale ? 0 : 2.6), leoLabelY, leoNodePt.z), text: 'LEO Depot', sub: '~3,000 t V4 · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo', phaseMax: 1 },
+      { pos: new THREE.Vector3(leoNodePt.x, leoLabelY, leoNodePt.z), text: 'Dual LEO Depots', sub: '2× 3,000 t V4 · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo', phaseMin: 2 },
       { pos: new THREE.Vector3(ftoNodePt.x, ftoNodePt.y + (isTrueScale ? 4.8 : 3.1), ftoNodePt.z), text: 'Temp. Final Tanking Orbit', sub: '~281 × 34,500 km · Phase 1 only', color: '#c084fc', phaseMax: 1 },
       { pos: new THREE.Vector3(eml1X, hRy + 1.4, 0), text: 'EML1 Spin-Settled Depot', sub: '~58,000 km lunar alt. · Click to inspect', color: '#38bdf8', clickView: 'eml1', phaseMin: 3 },
       { pos: new THREE.Vector3(mX, -mR - (isTrueScale ? 4.4 : 3.9), 0), text: 'Lunar South Pole', sub: 'Artemis landing site · No ISRU yet', color: '#22c55e', clickView: 'surface', phaseMax: 1 },
@@ -1192,6 +1216,7 @@ async function bootstrap() {
     earth: planetTex.earth,
     moon: planetTex.moon,
     steel: createStainlessTextures(),
+    tps: createHeatShieldTextures(),
     solar: createSolarPanelTexture(),
     radiator: createRadiatorTexture(),
     whipple: createWhippleTexture(),
@@ -1259,9 +1284,9 @@ async function bootstrap() {
   const CAMERA_PRESETS = {
     cislunar:  { pos: [0, 26, 68],     target: [0, 0, 0],        minD: 10, maxD: 240 },
     truescale: { pos: [0, 52, 168],    target: [0, 0, 0],        minD: 5,  maxD: 420 },
-    leo:       { pos: [14, 10.5, 29],  target: [2.2, 0.5, -0.5], minD: 5,  maxD: 75  },
-    eml1:      { pos: [0, 9.5, 38],    target: [0.5, 0, 0.5],    minD: 6,  maxD: 110 },
-    surface:   { pos: [16, 22, 46],    target: [0.5, 2.5, -2.0], minD: 8,  maxD: 130 },
+    leo:       { pos: [19, 11.8, 39],  target: [4.2, 0.8, -0.4], minD: 5,  maxD: 95  },
+    eml1:      { pos: [0, 11.5, 48],   target: [0.5, 0, 0.5],    minD: 6,  maxD: 130 },
+    surface:   { pos: [19, 25, 53],    target: [0.5, 3.8, -1.5], minD: 8,  maxD: 140 },
   };
 
   const inspectorEl = document.getElementById('inspector');

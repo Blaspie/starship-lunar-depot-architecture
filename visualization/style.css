@@ -826,6 +826,16 @@ html, body {
   color: #c2d0e0;
 }
 
+@media (max-width: 1460px) {
+  #legend-bar {
+    bottom: 62px;
+    left: 16px;
+    gap: 8px;
+    padding: 5px 10px;
+  }
+  .leg-item { font-size: 9.8px; }
+}
+
 @media (max-width: 1120px) {
   #phase-card {
     top: 66px;
