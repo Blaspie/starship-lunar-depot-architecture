@@ -545,7 +545,7 @@ function buildCislunarStage(tex, mats) {
     const leoInc = THREE.MathUtils.degToRad(28.5);
     const leoNodePt = new THREE.Vector3(
       eX + Math.cos(leoAng) * leoR,
-      isTrueScale ? 0.0 : Math.sin(leoAng) * leoR * Math.sin(leoInc) + 0.65,
+      Math.sin(leoAng) * leoR * Math.sin(leoInc),
       Math.sin(leoAng) * leoR * Math.cos(leoInc)
     );
     leoNode.position.copy(leoNodePt);
@@ -571,8 +571,8 @@ function buildCislunarStage(tex, mats) {
     eml1Marker.scale.setScalar(isTrueScale ? 1.35 : 1.08);
     eml1Glow.position.set(eml1X, 0, 0);
 
-    // Lunar South Pole sunlit rim (~89°S on nearside edge for continuous EML1 line of sight)
-    const surfPos = new THREE.Vector3(mX - mR * 0.14, -mR * 1.0, 0.08);
+    // Lunar South Pole sunlit rim (~89°S on nearside edge in exact z = 0 Earth–Moon meridian plane)
+    const surfPos = new THREE.Vector3(mX - mR * 0.14, -mR * 1.0, 0.0);
     surfBeacon.position.copy(surfPos);
     surfBeacon.rotation.set(0, 0, -0.12);
     surfBeacon.scale.setScalar(isTrueScale ? 1.15 : 1.0);
@@ -705,7 +705,21 @@ function buildCislunarStage(tex, mats) {
     const leoDepPt = leoNodePt.clone();
     const eml1Pt = new THREE.Vector3(eml1X, 0, 0);
     const gapEM = mX - eml1X;
+    const gapLE = eml1X - leoDepPt.x;
     const gapEL = leoNodePt.x - earthPadPt.x;
+    // Direct Earth atmospheric entry point on Moon-facing trailing (-Z) equatorial limb (symmetric with +Z outbound)
+    const earthEntryPt = new THREE.Vector3(eX + eR * 0.72, 0.0, -eR * 0.694);
+    // Symmetric twin-lane lateral offsets centered on Earth–Moon line (z = 0) & orbital plane (y = 0):
+    //   +Z (near side)  = Outbound toward Moon (inner = cargo, outer = liquid methane tanker)
+    //   -Z (far side)   = Inbound toward Earth/EML1 (inner = empty cargo return, outer = LOX / aerocapture return)
+    const zLeIn  = span * 0.072;
+    const zLeOut = span * 0.128;
+    const zEmIn  = gapEM * (isTrueScale ? 0.068 : 0.110);
+    const zEmOut = gapEM * (isTrueScale ? 0.136 : 0.205);
+    const emY1 = -mR * (isTrueScale ? 0.56 : 0.62);
+    const emY2 = -mR * (isTrueScale ? 1.12 : 1.24);
+    const retNearEarthZ = -Math.max(eR * 1.08, Math.min(zLeIn * 0.48, eR * 1.55));
+    const emApproachX = eml1X + gapEM * 0.68;
 
     // 0a. Earth Surface -> LEO Depot: Methalox (LOX + Methane) Tanker launches (PURPLE, all phases!)
     const curveEarthTankerUp = new THREE.CatmullRomCurve3([
@@ -776,97 +790,86 @@ function buildCislunarStage(tex, mats) {
 
     const curveP1FtoPole = new THREE.CatmullRomCurve3([
       ftoNodePt.clone(),
-      new THREE.Vector3(ftoNodePt.x + (mX - ftoNodePt.x) * 0.35, span * 0.08, -span * 0.09),
-      new THREE.Vector3(ftoNodePt.x + (mX - ftoNodePt.x) * 0.72, -mR * 0.9, -span * 0.05),
-      new THREE.Vector3(mX - mR * 1.25, -mR * 1.6, 0.04),
+      new THREE.Vector3(ftoNodePt.x + (mX - ftoNodePt.x) * 0.34, ftoNodePt.y * 0.35, zLeIn * 1.05),
+      new THREE.Vector3(eml1X, 0.0, zLeIn * 0.62),
+      new THREE.Vector3(emApproachX, emY2, zEmIn * 0.85),
       surfPos.clone(),
-    ]);
+    ], false, 'centripetal');
     const arcP1FtoPole = addTube(flowsGroup, curveP1FtoPole, tubeR * 1.08, 0x22c55e, 0.48, 96, 'p1_fto_pole');
 
     const curveP1PoleEarthRet = new THREE.CatmullRomCurve3([
       surfPos.clone(),
-      new THREE.Vector3(mX - mR * 1.2, -mR * 1.85, span * 0.13),
-      new THREE.Vector3(eX + span * 0.66, -span * 0.19, span * 0.22),
-      new THREE.Vector3(eX + span * 0.26, -span * 0.15, span * 0.18),
-      new THREE.Vector3(eX + eR * 0.72, -eR * 0.36, eR * 0.68),
-    ]);
+      new THREE.Vector3(emApproachX, emY2, -zEmIn * 0.85),
+      new THREE.Vector3(eml1X, 0.0, -zLeIn * 0.62),
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.50, 0.0, -zLeIn * 1.05),
+      new THREE.Vector3(leoDepPt.x, 0.0, retNearEarthZ),
+      earthEntryPt.clone(),
+    ], false, 'centripetal');
     const arcP1PoleEarthRet = addTube(flowsGroup, curveP1PoleEarthRet, tubeR * 0.86, 0x94a3b8, 0.36, 112, 'p1_pole_earth_ret');
 
-    // 1. LEO Depot B -> EML1 LCH4 (AMBER — Direct 4–5 d, ~3.80 km/s)
+    // 1. LEO Depot B -> EML1 Liquid Methane (AMBER — Direct 4–5 d, outer +Z symmetric lane in y = 0 plane)
     const curveCh4Direct = new THREE.CatmullRomCurve3([
       leoDepPt.clone(),
-      new THREE.Vector3(leoDepPt.x + (eml1X - leoDepPt.x) * 0.35, span * 0.125, span * 0.08),
-      new THREE.Vector3(leoDepPt.x + (eml1X - leoDepPt.x) * 0.7, span * 0.09, span * 0.06),
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.32, 0.0, zLeOut),
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.68, 0.0, zLeOut),
       eml1Pt.clone(),
-    ]);
+    ], false, 'centripetal');
     const arcCh4Direct = addTube(flowsGroup, curveCh4Direct, tubeR * 1.06, 0xf59e0b, 0.46, 96, 'ch4_direct');
 
-    // 2. EML1 -> LEO Depot B Skip-Pass Aerocapture return (GREY — empty methane tanker return!)
+    // 2. EML1 -> LEO Depot B Skip-Pass Aerocapture return (GREY — outer -Z mirror of ch4_direct, flat y = 0!)
     // Multi-point grazing arc around Earth's upper atmosphere shell (clears surface & 1.013 cloud layer in both scales!)
     const rSkip = eR * (isTrueScale ? 1.105 : 1.12);
-    const aeroPts = isTrueScale
-      ? [
-          eml1Pt.clone(),
-          new THREE.Vector3(eX + span * 0.52, span * 0.04, -span * 0.16),
-          new THREE.Vector3(eX + eR * 1.6, -eR * 0.04, -eR * 2.2),
-          new THREE.Vector3(eX + Math.cos(deg(-115)) * rSkip * 1.12, -eR * 0.06, Math.sin(deg(-115)) * rSkip * 1.12),
-          new THREE.Vector3(eX + Math.cos(deg(-150)) * rSkip,        -eR * 0.06, Math.sin(deg(-150)) * rSkip),
-          new THREE.Vector3(eX + Math.cos(deg(180))  * rSkip,        -eR * 0.04, 0),
-          new THREE.Vector3(eX + Math.cos(deg(145))  * rSkip,        -eR * 0.02, Math.sin(deg(145))  * rSkip),
-          new THREE.Vector3(eX + Math.cos(deg(105))  * rSkip * 1.08,  0.0,       Math.sin(deg(105))  * rSkip * 1.08),
-          new THREE.Vector3(eX + Math.cos(deg(68))   * leoR * 1.09,   0.0,       Math.sin(deg(68))   * leoR * 1.09),
-          new THREE.Vector3(eX + Math.cos(deg(34))   * leoR * 1.05,   0.0,       Math.sin(deg(34))   * leoR * 1.05),
-          leoDepPt.clone(),
-        ]
-      : [
-          eml1Pt.clone(),
-          new THREE.Vector3(eX + span * 0.52, span * 0.04, -span * 0.16),
-          new THREE.Vector3(eX + eR * 1.45, -eR * 0.05, -eR * 2.05),
-          new THREE.Vector3(eX + Math.cos(deg(-115)) * rSkip * 1.12, -eR * 0.12, Math.sin(deg(-115)) * rSkip * 1.12),
-          new THREE.Vector3(eX + Math.cos(deg(-150)) * rSkip,        -eR * 0.14, Math.sin(deg(-150)) * rSkip),
-          new THREE.Vector3(eX + Math.cos(deg(180))  * rSkip,        -eR * 0.12, 0),
-          new THREE.Vector3(eX + Math.cos(deg(145))  * rSkip,        -eR * 0.05, Math.sin(deg(145))  * rSkip),
-          new THREE.Vector3(eX + Math.cos(deg(105))  * rSkip * 1.18,  eR * 0.08, Math.sin(deg(105))  * rSkip * 1.18),
-          new THREE.Vector3(eX + Math.cos(deg(52))   * leoR * 1.02,   eR * 0.28, Math.sin(deg(52))   * leoR * 1.02),
-          leoDepPt.clone(),
-        ];
+    const aeroPts = [
+      eml1Pt.clone(),
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.68, 0.0, -zLeOut),
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.32, 0.0, -zLeOut),
+      new THREE.Vector3(eX + eR * (isTrueScale ? 2.1 : 1.7), 0.0, -eR * (isTrueScale ? 2.9 : 2.25)),
+      new THREE.Vector3(eX + Math.cos(deg(-112)) * rSkip * 1.18, 0.0, Math.sin(deg(-112)) * rSkip * 1.18),
+      new THREE.Vector3(eX + Math.cos(deg(-148)) * rSkip,        0.0, Math.sin(deg(-148)) * rSkip),
+      new THREE.Vector3(eX + Math.cos(deg(180))  * rSkip,        0.0, 0.0),
+      new THREE.Vector3(eX + Math.cos(deg(146))  * rSkip,        0.0, Math.sin(deg(146))  * rSkip),
+      new THREE.Vector3(eX + Math.cos(deg(106))  * rSkip * (isTrueScale ? 1.10 : 1.18), 0.0, Math.sin(deg(106)) * rSkip * (isTrueScale ? 1.10 : 1.18)),
+      new THREE.Vector3(eX + Math.cos(deg(56))   * leoR * (isTrueScale ? 1.08 : 1.02),  0.0, Math.sin(deg(56))  * leoR * (isTrueScale ? 1.08 : 1.02)),
+      leoDepPt.clone(),
+    ];
     const curveAeroRet = new THREE.CatmullRomCurve3(aeroPts, false, 'centripetal');
     const arcAeroRet = addTube(flowsGroup, curveAeroRet, tubeR * (isTrueScale ? 0.65 : 0.85), 0x94a3b8, 0.34, 170, 'aero_return');
 
-    // 2b. Phase 3/4 EML1-Staged Cargo Leg 1: LEO Depot A -> EML1 (GREEN — saves 11–39% LEO prop!)
+    // 2b. Phase 3/4 EML1-Staged Cargo Leg 1: LEO Depot A -> EML1 (GREEN — inner +Z symmetric lane in y = 0 plane)
     const curveCargoLeoEml1 = new THREE.CatmullRomCurve3([
       leoDepPt.clone(),
-      new THREE.Vector3(leoDepPt.x + (eml1X - leoDepPt.x) * 0.34, -span * 0.055, span * 0.11),
-      new THREE.Vector3(leoDepPt.x + (eml1X - leoDepPt.x) * 0.68, -span * 0.045, span * 0.09),
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.32, 0.0, zLeIn),
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.68, 0.0, zLeIn),
       eml1Pt.clone(),
-    ]);
+    ], false, 'centripetal');
     const arcCargoLeoEml1 = addTube(flowsGroup, curveCargoLeoEml1, tubeR * 1.12, 0x22c55e, 0.50, 96, 'cargo_leo_eml1');
 
-    // 2c. Phase 3/4 EML1-Staged Cargo Leg 2: EML1 -> Lunar South Pole (GREEN — fueled by lunar LOX!)
+    // 2c. Phase 3/4 EML1-Staged Cargo Leg 2: EML1 -> Lunar South Pole (GREEN — inner +Z lane, continuous with Leg 1)
     const curveCargoEml1Pole = new THREE.CatmullRomCurve3([
       eml1Pt.clone(),
-      new THREE.Vector3(eml1X + gapEM * 0.32, -mR * 0.72, gapEM * 0.42),
-      new THREE.Vector3(mX - mR * 0.85, -mR * 1.55, gapEM * 0.34),
+      new THREE.Vector3(eml1X + gapEM * 0.34, emY1, zEmIn),
+      new THREE.Vector3(emApproachX,          emY2, zEmIn * 0.88),
       surfPos.clone(),
-    ]);
+    ], false, 'centripetal');
     const arcCargoEml1Pole = addTube(flowsGroup, curveCargoEml1Pole, tubeR * 1.12, 0x22c55e, 0.52, 64, 'cargo_eml1_pole');
 
-    // 2d. Phase 3/4 Empty Cargo Return Leg 1: South Pole -> EML1 (GREY — ascends to EML1 hub)
+    // 2d. Phase 3/4 Empty Cargo Return Leg 1: South Pole -> EML1 (GREY — inner -Z mirror of cargo_eml1_pole)
     const curveCargoPoleEml1Ret = new THREE.CatmullRomCurve3([
       surfPos.clone(),
-      new THREE.Vector3(mX - mR * 1.05, -mR * 1.82, -gapEM * 0.38),
-      new THREE.Vector3(eml1X + gapEM * 0.32, -mR * 1.02, -gapEM * 0.36),
+      new THREE.Vector3(emApproachX,          emY2, -zEmIn * 0.88),
+      new THREE.Vector3(eml1X + gapEM * 0.34, emY1, -zEmIn),
       eml1Pt.clone(),
-    ]);
+    ], false, 'centripetal');
     const arcCargoPoleEml1Ret = addTube(flowsGroup, curveCargoPoleEml1Ret, tubeR * 0.86, 0x94a3b8, 0.38, 64, 'cargo_pole_eml1_ret');
 
-    // 2e. Phase 3/4 Empty Cargo Return Leg 2: EML1 -> Earth direct entry (GREY — 0.68 km/s!)
+    // 2e. Phase 3/4 Empty Cargo Return Leg 2: EML1 -> Earth direct entry (GREY — inner -Z mirror of cargo_leo_eml1)
     const curveCargoEml1Earth = new THREE.CatmullRomCurve3([
       eml1Pt.clone(),
-      new THREE.Vector3(eX + span * 0.64, -span * 0.145, span * 0.22),
-      new THREE.Vector3(eX + span * 0.28, -span * 0.135, span * 0.21),
-      new THREE.Vector3(eX + eR * 0.76, -eR * 0.44, eR * 0.56),
-    ]);
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.68, 0.0, -zLeIn),
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.32, 0.0, -zLeIn),
+      new THREE.Vector3(leoDepPt.x, 0.0, retNearEarthZ),
+      earthEntryPt.clone(),
+    ], false, 'centripetal');
     const arcCargoEml1Earth = addTube(flowsGroup, curveCargoEml1Earth, tubeR * 0.86, 0x94a3b8, 0.36, 108, 'cargo_eml1_earth_ret');
 
     // 2f. ALL PHASES: Direct LEO Depot A -> Mars Hyperbolic Escape (TERRACOTTA-RED — Earth Oberth burn!)
@@ -898,60 +901,65 @@ function buildCislunarStage(tex, mats) {
     arcMarsDep.add(marsArrow);
     hoverHitTargets.push(marsArrow);
 
-    // 3. Lunar South Pole -> EML1 LOX Export Shuttle (CYAN UP)
+    // 3. Lunar South Pole -> EML1 LOX Export Shuttle (CYAN UP — outer -Z mirror of ch4_down, Phase 3 only)
     const curveLoxUp = new THREE.CatmullRomCurve3([
       surfPos.clone(),
-      new THREE.Vector3(mX - mR * 1.15, -mR * 1.38, -gapEM * 0.14),
-      new THREE.Vector3(eml1X + gapEM * 0.38, -mR * 0.45, -gapEM * 0.14),
+      new THREE.Vector3(emApproachX,          emY2, -zEmOut * 0.88),
+      new THREE.Vector3(eml1X + gapEM * 0.34, emY1, -zEmOut),
       eml1Pt.clone(),
-    ]);
-    const arcLoxUp = addTube(flowsGroup, curveLoxUp, tubeR * 1.25, 0x38bdf8, 0.52, 64, 'lox_up');
+    ], false, 'centripetal');
+    const arcLoxUp = addTube(flowsGroup, curveLoxUp, tubeR * 1.20, 0x38bdf8, 0.52, 64, 'lox_up');
 
-    // 4. EML1 -> Lunar South Pole LCH4 Replenishment (AMBER DOWN, −45% Earth launches)
+    // 4. EML1 -> Lunar South Pole Liquid Methane Replenishment (AMBER DOWN — outer +Z lane, continuous with ch4_direct)
     const curveCh4Dn = new THREE.CatmullRomCurve3([
       eml1Pt.clone(),
-      new THREE.Vector3(eml1X + gapEM * 0.38, -mR * 0.55, gapEM * 0.16),
-      new THREE.Vector3(mX - mR * 1.05, -mR * 1.35, gapEM * 0.12),
+      new THREE.Vector3(eml1X + gapEM * 0.34, emY1, zEmOut),
+      new THREE.Vector3(emApproachX,          emY2, zEmOut * 0.88),
       surfPos.clone(),
-    ]);
+    ], false, 'centripetal');
     const arcCh4Dn = addTube(flowsGroup, curveCh4Dn, tubeR * 1.08, 0xf59e0b, 0.46, 64, 'ch4_down');
 
-    // 5. Phase 2 ONLY: Direct LEO -> Lunar South Pole Heavy Cargo (GREEN — before EML1 is built!)
+    // 5. Phase 2 ONLY: Direct LEO -> Lunar South Pole Heavy Cargo (GREEN — inner +Z symmetric lane in y = 0 plane)
     const curveDirect = new THREE.CatmullRomCurve3([
       leoDepPt.clone(),
-      new THREE.Vector3(eX + span * 0.46, -span * 0.15, -span * 0.14),
-      new THREE.Vector3(eX + span * 0.82, -span * 0.15, -span * 0.06),
-      new THREE.Vector3(mX - mR * 1.25, -mR * 1.65, 0.04),
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.34, 0.0, zLeIn),
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.74, 0.0, zLeIn * 0.90),
+      new THREE.Vector3(eml1X + gapEM * 0.34, emY1 * 0.85, zEmIn),
+      new THREE.Vector3(emApproachX,          emY2,        zEmIn * 0.82),
       surfPos.clone(),
-    ]);
+    ], false, 'centripetal');
     const arcDirect = addTube(flowsGroup, curveDirect, tubeR * 1.04, 0x22c55e, 0.48, 96, 'direct_mode_a');
 
-    // 5b. Phase 2 ONLY: Lunar South Pole -> Earth Direct Cargo Return (GREY)
+    // 5b. Phase 2 ONLY: Lunar South Pole -> Earth Direct Cargo Return (GREY — symmetric -Z mirror of direct_mode_a)
     const curveCargoRet = new THREE.CatmullRomCurve3([
       surfPos.clone(),
-      new THREE.Vector3(mX - mR * 1.2, -mR * 1.9, span * 0.14),
-      new THREE.Vector3(eX + span * 0.68, -span * 0.21, span * 0.24),
-      new THREE.Vector3(eX + span * 0.26, -span * 0.17, span * 0.2),
-      new THREE.Vector3(eX + eR * 0.72, -eR * 0.36, eR * 0.68),
-    ]);
+      new THREE.Vector3(emApproachX,          emY2,        -zEmIn * 0.82),
+      new THREE.Vector3(eml1X + gapEM * 0.34, emY1 * 0.85, -zEmIn),
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.74, 0.0,    -zLeIn * 0.90),
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.34, 0.0,    -zLeIn),
+      new THREE.Vector3(leoDepPt.x,                0.0,    retNearEarthZ),
+      earthEntryPt.clone(),
+    ], false, 'centripetal');
     const arcCargoRet = addTube(flowsGroup, curveCargoRet, tubeR * 0.86, 0x94a3b8, 0.36, 112, 'cargo_return');
 
-    // 6. Phase 2 temporary direct LEO -> Lunar South Pole LCH4 tanker (~9.1 t/t)
+    // 6. Phase 2 temporary direct LEO -> Lunar South Pole Liquid Methane tanker (AMBER — outer +Z symmetric lane)
     const curveP2Ch4 = new THREE.CatmullRomCurve3([
       leoDepPt.clone(),
-      new THREE.Vector3(eX + span * 0.48, -span * 0.04, span * 0.22),
-      new THREE.Vector3(mX - mR * 1.6, -mR * 1.6, span * 0.08),
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.34, 0.0, zLeOut),
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.74, 0.0, zLeOut * 0.90),
+      new THREE.Vector3(eml1X + gapEM * 0.34, emY1 * 0.85, zEmOut),
+      new THREE.Vector3(emApproachX,          emY2,        zEmOut * 0.82),
       surfPos.clone(),
-    ]);
+    ], false, 'centripetal');
     const arcP2Ch4 = addTube(flowsGroup, curveP2Ch4, tubeR * 0.98, 0xf59e0b, 0.42, 96, 'p2_ch4_direct');
 
-    // 7. Phase 4 Mass-Driver Ballistic LOX Trajectory (South Pole -> EML1)
+    // 7. Phase 4 Mass-Driver Ballistic LOX Trajectory (South Pole -> EML1 — exact z = 0 center meridian spine!)
     const curveMD = new THREE.CatmullRomCurve3([
       surfPos.clone(),
-      new THREE.Vector3(mX - mR * 0.85, -mR * 1.18, 0.02),
-      new THREE.Vector3(eml1X + gapEM * 0.45, -mR * 0.58, 0),
+      new THREE.Vector3(emApproachX,          emY2 * 0.90, 0.0),
+      new THREE.Vector3(eml1X + gapEM * 0.34, emY1 * 0.88, 0.0),
       eml1Pt.clone(),
-    ]);
+    ], false, 'centripetal');
     const mdMat = new THREE.LineBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.65 });
     const arcMD = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curveMD.getPoints(48)), mdMat);
     const mdHit = new THREE.Mesh(new THREE.TubeGeometry(curveMD, 36, 0.55, 6, false), hitMat);
