@@ -20,7 +20,7 @@
   <meta name="twitter:description" content="Interactive 3D Three.js model of a 4-phase Starship V4 cislunar propellant depot network across LEO, EML1, and the Lunar South Pole." />
   <meta name="twitter:image" content="https://blaspie.github.io/starship-lunar-depot-architecture/assets/og_preview.jpg" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2302040a' stroke='%2338bdf8' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2338bdf8'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./style.css?v=4" />
+  <link rel="stylesheet" href="./style.css?v=5" />
 </head>
 <body>
   <div id="canvas-wrap">
@@ -69,9 +69,9 @@
     <div class="phase-eff-box">
       <div class="phase-eff-row">
         <span class="phase-eff-k">Launches / 100 t landed</span>
-        <span id="phase-eff-delta" class="phase-eff-delta">−43% vs. P1</span>
+        <span id="phase-eff-delta" class="phase-eff-delta">−49% vs. P1</span>
       </div>
-      <div id="phase-eff-val" class="phase-eff-val">~4.0 launches</div>
+      <div id="phase-eff-val" class="phase-eff-val">~3.5 launches</div>
       <div class="phase-eff-note">Steady-state V4 Earth launches per 100 t cargo (~200 t tanker, 200 t payload, reusable fleet, ideal zero loss). Excludes transfer/boil-off losses, setup launches, and lunar oxygen mining scale.</div>
     </div>
   </div>
@@ -143,7 +143,7 @@
   <nav id="view-dock" class="hud-el glass" aria-label="Camera Views">
     <button class="dock-btn active" data-view="cislunar"><kbd>1</kbd>Cislunar</button>
     <button class="dock-btn" data-view="leo"><kbd>2</kbd>LEO Dual Depots</button>
-    <button class="dock-btn" data-view="eml1"><kbd>3</kbd>EML1 Spin Hub</button>
+    <button class="dock-btn" data-view="eml1"><kbd>3</kbd>EML1 Hub</button>
     <button class="dock-btn" data-view="surface"><kbd>4</kbd>South Pole Base</button>
     <button class="dock-btn" data-view="truescale"><kbd>5</kbd>True Distance</button>
   </nav>
@@ -170,6 +170,6 @@
       });
     })();
   </script>
-  <script type="module" src="./js/main.js?v=4"></script>
+  <script type="module" src="./js/main.js?v=5"></script>
 </body>
 </html>

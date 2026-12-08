@@ -7,7 +7,7 @@ import {
   createPlasmaMaterial,
   createMethanePlumeMaterial,
   createGlowTexture,
-} from './shaders.js?v=4';
+} from './shaders.js?v=5';
 
 export function createMaterialLibrary(tex) {
   return {
@@ -1311,13 +1311,13 @@ export function createMiniLEONode(mats) {
   return { group, depotA, depotB, ringHalo, hitMesh };
 }
 
-// Low-poly Paired Spin-Settled V4 EML1 Depot miniature (stationary axial hub + spinning twin hulls + P4 catcher)
+// Low-poly Paired Three-Axis-Stabilized V4 EML1 Depot miniature (non-rotating twin hulls + fixed axial hub + P4 catcher)
 export function createMiniEML1Node(mats) {
   const group = new THREE.Group();
-  const spinner = new THREE.Group();
-  group.add(spinner);
+  const hullFrame = new THREE.Group();
+  group.add(hullFrame);
 
-  // Central octagonal truss bridge + gold-MLI rotary core pipe + LOX/methane manifolds
+  // Central octagonal truss bridge + gold-MLI cryogenic core pipe + fixed LOX/methane manifolds
   const corePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.54, 10), mats.mliGold);
   corePipe.rotation.z = Math.PI / 2;
   const loxPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.52, 6), mats.loxBand);
@@ -1326,7 +1326,7 @@ export function createMiniEML1Node(mats) {
   const ch4Pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.52, 6), mats.ch4Band);
   ch4Pipe.rotation.z = Math.PI / 2;
   ch4Pipe.position.set(0, -0.068, 0.04);
-  spinner.add(corePipe, loxPipe, ch4Pipe);
+  hullFrame.add(corePipe, loxPipe, ch4Pipe);
 
   const trussR = 0.135;
   for (let i = 0; i < 4; i++) {
@@ -1334,16 +1334,16 @@ export function createMiniEML1Node(mats) {
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.54, 5), mats.truss);
     bar.rotation.z = Math.PI / 2;
     bar.position.set(0, Math.cos(a) * trussR, Math.sin(a) * trussR);
-    spinner.add(bar);
+    hullFrame.add(bar);
   }
   [-0.24, 0, 0.24].forEach((rx) => {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(trussR, 0.012, 6, 14), mats.steelDark);
     ring.rotation.y = Math.PI / 2;
     ring.position.x = rx;
-    spinner.add(ring);
+    hullFrame.add(ring);
   });
 
-  // Paired opposite stretched V4 depots: noses inward at hub, 6-RVac aft skirts outward (±X) for spin-settling!
+  // Paired opposite stretched V4 depots: noses joined rigidly at the central truss (no rotary seals)
   const armScale = 0.66;
   const armOffset = 0.80;
   const mod1 = createMiniV4DepotHull(mats, { variant: 'methalox', withZBO: false, hullScale: armScale });
@@ -1352,9 +1352,9 @@ export function createMiniEML1Node(mats) {
   const mod2 = createMiniV4DepotHull(mats, { variant: 'methalox', withZBO: false, hullScale: armScale });
   mod2.rotation.z = -Math.PI / 2; // nose (+X) inward, aft (-X) outward
   mod2.position.x = -armOffset;
-  spinner.add(mod1, mod2);
+  hullFrame.add(mod1, mod2);
 
-  // Flanking compact radiator (+Y) & solar (-Y) paddles matching hero EML1 stage
+  // Flanking compact radiator (+Y) & solar (-Y) paddles held in fixed Sun-oriented attitude
   [-0.36, 0.36].forEach((xp) => {
     const rad = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.32, 0.012), mats.radiator);
     rad.position.set(xp, 0.28, 0);
@@ -1362,7 +1362,7 @@ export function createMiniEML1Node(mats) {
     sol.position.set(xp, -0.29, 0);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.86, 5), mats.steelChrome);
     mast.position.set(xp, -0.005, 0);
-    spinner.add(rad, sol, mast);
+    hullFrame.add(rad, sol, mast);
   });
 
   // Lightweight octagonal silver/gold multilayer sunshade umbrella behind hub (-Z)
@@ -1375,7 +1375,7 @@ export function createMiniEML1Node(mats) {
   const shadeBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 6), mats.truss);
   shadeBoom.rotation.x = Math.PI / 2;
   shadeBoom.position.z = -0.22;
-  spinner.add(shadeF, shadeB, shadeBoom);
+  hullFrame.add(shadeF, shadeB, shadeBoom);
 
   // Isolated Multi-Mission Crew Return Reserve tank cradled above hub (emerald stripe!)
   const resTank = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.17, 6, 12), mats.whitePaint);
@@ -1384,22 +1384,15 @@ export function createMiniEML1Node(mats) {
   const resStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.076, 0.055, 12), mats.reserveBand);
   resStripe.rotation.z = Math.PI / 2;
   resStripe.position.y = 0.27;
-  spinner.add(resTank, resStripe);
+  hullFrame.add(resTank, resStripe);
 
-  // Non-spinning central rotary docking hub & axial quick-disconnect collar (+Z)
+  // Fixed central axial docking hub & quick-disconnect collar (+Z)
   const hubBody = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.22, 14), mats.steelDark);
   hubBody.rotation.x = Math.PI / 2;
   hubBody.position.z = 0.12;
   const hubSeal = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.022, 6, 16), mats.reserveBand);
   hubSeal.position.z = 0.24;
   group.add(hubBody, hubSeal);
-
-  // Subtle circular spin-tip indicator ring
-  const spinRing = new THREE.Mesh(
-    new THREE.RingGeometry(1.38, 1.42, 48),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
-  );
-  group.add(spinRing);
 
   // Phase 4 ONLY: Miniature Electromagnetic Mass-Driver LOX Catcher coil frame aimed toward Lunar South Pole
   const catcherGroup = new THREE.Group();
@@ -1430,7 +1423,7 @@ export function createMiniEML1Node(mats) {
   );
   group.add(hitMesh);
 
-  return { group, spinner, catcherGroup, spinRing, hitMesh };
+  return { group, hullFrame, catcherGroup, hitMesh };
 }
 
 // Low-poly Phase 1 Temporary Final Tanking Orbit mobile V4 depot miniature
@@ -1615,7 +1608,7 @@ export function createHeroLEOStage(tex, mats, sunDir) {
 }
 
 // =========================================================================
-// HERO STAGE 2: PAIRED SPIN-SETTLED EML1 METHALOX DEPOT
+// HERO STAGE 2: PAIRED NON-ROTATING (THREE-AXIS-STABILIZED) EML1 METHALOX DEPOT
 // =========================================================================
 export function createHeroEML1Stage(tex, mats, sunDir) {
   const stage = new THREE.Group();
@@ -1657,21 +1650,21 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
   bgMoon.rotation.y = -1.55;
   stage.add(bgMoon);
 
-  // Rotating Paired Depot Assembly (spins around Z axis so tanks sit along ±X -> aft domes point outward!)
-  const spinner = new THREE.Group();
-  stage.add(spinner);
+  // Stationary Three-Axis-Stabilized Paired Depot Assembly (non-rotating, fixed cryogenic manifolds — no rotary seals!)
+  const stationFrame = new THREE.Group();
+  stage.add(stationFrame);
 
-  // Open octagonal spaceframe lattice truss + central cryogenic rotary transfer tunnel
+  // Open octagonal spaceframe lattice truss + fixed central cryogenic transfer tunnel
   const corePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 4.9, 18), mats.mliGold);
   corePipe.rotation.z = Math.PI / 2;
-  spinner.add(corePipe);
+  stationFrame.add(corePipe);
   const loxBridge = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 4.8, 10), mats.loxBand);
   loxBridge.rotation.z = Math.PI / 2;
   loxBridge.position.set(0, 0.62, 0.35);
   const ch4Bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 4.8, 10), mats.ch4Band);
   ch4Bridge.rotation.z = Math.PI / 2;
   ch4Bridge.position.set(0, -0.62, 0.35);
-  spinner.add(loxBridge, ch4Bridge);
+  stationFrame.add(loxBridge, ch4Bridge);
 
   const trussR = 1.28;
   for (let i = 0; i < 8; i++) {
@@ -1679,28 +1672,28 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
     const longeron = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 4.9, 6), mats.truss);
     longeron.rotation.z = Math.PI / 2;
     longeron.position.set(0, Math.cos(a) * trussR, Math.sin(a) * trussR);
-    spinner.add(longeron);
+    stationFrame.add(longeron);
   }
   for (let i = -2; i <= 2; i++) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(trussR, 0.058, 8, 24), mats.steelDark);
     ring.rotation.y = Math.PI / 2;
     ring.position.x = i * 1.18;
-    spinner.add(ring);
+    stationFrame.add(ring);
   }
 
-  // Module 1 (+X arm, ~70 m V4 stretched depot, nose at x=+2.4, aft 6-RVac ring outward at +X!)
-  const mod1 = createStretchedDepotHull(mats, { variant: 'methalox', spinSettled: true, loxFill: 0.85, ch4Fill: 0.78 });
-  mod1.rotation.z = Math.PI / 2; // nose (-X) toward hub, aft (+X) outward!
+  // Module 1 (+X arm, ~70 m V4 stretched depot, nose at x=+2.4, aft 6-RVac ring outward at +X)
+  const mod1 = createStretchedDepotHull(mats, { variant: 'methalox', spinSettled: false, loxFill: 0.85, ch4Fill: 0.78 });
+  mod1.rotation.z = Math.PI / 2; // nose (-X) toward hub, aft (+X) outward
   mod1.position.set(15.85, 0, 0);
-  spinner.add(mod1);
+  stationFrame.add(mod1);
 
-  // Module 2 (-X arm, ~70 m V4 stretched depot, nose at x=-2.4, aft 6-RVac ring outward at -X!)
-  const mod2 = createStretchedDepotHull(mats, { variant: 'methalox', spinSettled: true, loxFill: 0.8, ch4Fill: 0.86 });
-  mod2.rotation.z = -Math.PI / 2; // nose (+X) toward hub, aft (-X) outward!
+  // Module 2 (-X arm, ~70 m V4 stretched depot, nose at x=-2.4, aft 6-RVac ring outward at -X)
+  const mod2 = createStretchedDepotHull(mats, { variant: 'methalox', spinSettled: false, loxFill: 0.8, ch4Fill: 0.86 });
+  mod2.rotation.z = -Math.PI / 2; // nose (+X) toward hub, aft (-X) outward
   mod2.position.set(-15.85, 0, 0);
-  spinner.add(mod2);
+  stationFrame.add(mod2);
 
-  // Compact radiators & small solar paddles mounted on truss arms (benign <0.1% planetary sky view!)
+  // Compact radiators & small solar paddles held in optimal Sun-oriented attitude (benign <0.1% planetary sky view!)
   [-3.8, 3.8].forEach((xPos) => {
     const rad = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.5, 0.05), mats.radiator);
     rad.position.set(xPos, 2.75, 0);
@@ -1708,7 +1701,7 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
     sol.position.set(xPos, -2.9, 0);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 9.2, 6), mats.steelChrome);
     mast.position.set(xPos, -0.05, 0);
-    spinner.add(rad, sol, mast);
+    stationFrame.add(rad, sol, mast);
   });
 
   // Lightweight ribbed multilayer sunshade umbrella behind hub (silver/gold MLI octagonal screen)
@@ -1730,7 +1723,7 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
     shadeGroup.add(rib);
   }
   shadeGroup.add(shadeDisc, shadeBack, shadeBoom);
-  spinner.add(shadeGroup);
+  stationFrame.add(shadeGroup);
 
   // Physically Isolated Multi-Mission Crew Return Reserve Tank (emerald-striped independent cradle!)
   const resGroup = new THREE.Group();
@@ -1748,9 +1741,9 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
     resGroup.add(strut, hoop);
   });
   resGroup.add(resTank, resStripe);
-  spinner.add(resGroup);
+  stationFrame.add(resGroup);
 
-  // Non-rotating Central Axial Hub (rotary union + standardized 12-petal quick-disconnect port)
+  // Fixed Central Docking Hub (solid cryogenic manifold + standardized 12-petal quick-disconnect port)
   const hub = new THREE.Group();
   const axialPort = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.96, 1.6, 24), mats.steelDark);
   axialPort.rotation.x = Math.PI / 2;
@@ -1766,13 +1759,6 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
   shuttle.rotation.x = -Math.PI / 2; // nose pointed -Z toward open axial docking port
   shuttle.position.set(0, 0, 16.8);
   stage.add(shuttle);
-
-  // Subtle circular spin-rotation indicator ring around outer tips
-  const spinRing = new THREE.Mesh(
-    new THREE.RingGeometry(17.1, 17.26, 96),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
-  );
-  stage.add(spinRing);
 
   // Far-Term Phase 4: Electromagnetic Mass-Driver LOX Catcher Frame + incoming canisters!
   const catcherGroup = new THREE.Group();
@@ -1809,7 +1795,7 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
   }
 
   const labels = [
-    { pos: new THREE.Vector3(9.8, 2.5, 0), text: 'Paired V4 Depot Modules (~6,000 t)', sub: '2× 70 m · ~0.5–1 rpm spin-settling (~0.008 g)', color: '#38bdf8' },
+    { pos: new THREE.Vector3(9.8, 2.5, 0), text: 'Paired V4 Depot Modules (~6,000 t)', sub: '2× 70 m · Three-axis stabilized (non-rotating)', color: '#38bdf8' },
     { pos: new THREE.Vector3(0, 4.7, 0), text: 'Isolated Crew Return Reserve', sub: 'Independent multi-mission tank', color: '#10b981' },
     { pos: new THREE.Vector3(0, 2.2, 12.2), text: 'V4 Lunar-Only Shuttle', sub: '6 Vacuum engines · Exports LOX & returns methane', color: '#e2e8f0', phaseMin: 3, phaseMax: 3 },
     { pos: new THREE.Vector3(0, 2.2, 12.2), text: 'V4 Lunar-Only Shuttle', sub: '6 Vacuum engines · Cargo & methane transport', color: '#e2e8f0', phaseMin: 4 },
@@ -1828,8 +1814,7 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
       canisters.forEach((c) => (c.visible = p4));
     },
     update: (dt, t) => {
-      // Exaggerated smooth visual rotation so user sees the spin-settling clearly
-      spinner.rotation.z += dt * 0.22;
+      // Three-axis stabilized (non-rotating) paired depot; gentle shuttle station-keeping pulse on axial approach
       shuttle.position.z = 16.5 + Math.sin(t * 0.8) * 0.5;
       // Incoming mass-driver LOX canisters from Moon -> catcher
       if (catcherGroup.visible) {
