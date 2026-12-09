@@ -218,7 +218,7 @@ export const ROUTE_INFO = {
     title: 'LEO Depot A → Mars (Direct Departure)',
     color: '#ef4444',
     pills: ['Δv ~3.75–4.01 km/s', '~853–941 t prop', '5–7 months'],
-    desc: 'Hyperbolic departure straight from LEO Depot A exploiting Earth’s Oberth effect (~7.68 km/s perigee speed). Because Mars offers free atmospheric aerobraking (~0.85 km/s landing reserve), even 200 t cargo or 3.5-month crew sprints fit easily inside one 2,300 t V4 boiling-point tank—no higher Earth depot required.',
+    desc: 'Hyperbolic departure straight from LEO Depot A exploiting Earth’s Oberth effect (~7.68 km/s perigee speed). Because Mars offers free atmospheric aerobraking (~0.85 km/s landing reserve), even 200 t cargo or 3.5-month crew sprints fit easily inside one 2,300 t V4 boiling-point tank—no higher Earth depot required. Note: This route is purely visual—Mars departure propellant (~4.3–4.7 extra tankers per Mars ship) is excluded from all lunar launch counts, propellant calculations, and Earth-to-LEO flight frequencies.',
   },
 };
 
@@ -233,7 +233,7 @@ export const VIEWS = {
     subtitle: 'LEO (350–420 km) · EML1 (~58,000 km lunar alt.) · Lunar South Pole',
     description:
       'Co-locates normal-boiling-point liquid oxygen (~90.2 K) and liquid methane (~111 K) at every refueling node so no vehicle must cross a gravity well to pair propellants. Animated flight frequencies match exact Starship V4 departures per lunar cargo mission—hover any route for telemetry and cadence.',
-    marsNote: 'Note: Mars missions depart directly from LEO Depot A (red escape arc) to maximize Earth’s Oberth effect.',
+    marsNote: 'Note: Mars missions depart directly from LEO Depot A (red escape arc, shown for visual reference only—excluded from all lunar launch counts and propellant math).',
     specs: [
       { k: 'Oxidizer / Fuel', v: '3.55 : 1 (78% LOX / 22% CH₄)' },
       { k: 'Storage Temp', v: '90.2 K LOX / 111 K Methane' },
@@ -331,7 +331,7 @@ export const VIEWS = {
     subtitle: 'Earth–Moon: 384,400 km · EML1: 326,400 km (84.9% to Moon)',
     description:
       'Shows true proportional spacing between Earth (radius 6,378 km), LEO (385 km = 0.06 Earth radii, hugging Earth’s limb via a single short purple link), the Moon (radius 1,737 km, 60.3 Earth radii away), and EML1 at 84.9% distance (~58,000 km lunar altitude). In Phase 1, the temporary final tanking orbit extends to 6.41 Earth radii (34,500 km apogee).',
-    marsNote: 'Note: Mars missions depart directly from LEO Depot A (red escape arc) to maximize Earth’s Oberth effect.',
+    marsNote: 'Note: Mars missions depart directly from LEO Depot A (red escape arc, shown for visual reference only—excluded from all lunar launch counts and propellant math).',
     specs: [
       { k: 'Earth–Moon Distance', v: '384,400 km (60.3 R⊕)' },
       { k: 'Earth–EML1 Distance', v: '326,400 km (51.2 R⊕)' },
@@ -490,7 +490,7 @@ export function getViewForPhase(viewId, phase) {
         highlights: [
           { color: 'amber', text: 'Buried horizontal Starship V4 habitat converts the entire ~70 m × 9 m hull into pressurized decks (press C for cutaway).' },
           { color: 'cyan', text: 'Expanded ISRU plant + Pad 1 V4 LOX Shuttle lift ~1,050 t oxygen up to the EML1 hub.' },
-          { color: 'emerald', text: 'Both pads host tile-less 6-Vacuum-engine V4 shuttles—keeping Earth heat shields away from dust.' },
+          { color: 'emerald', text: 'Zoom in beside the habitat ends and Pad 2 to spot true-scale (~1.9 m) EVA astronauts next to the 70 m hulls.' },
         ],
       };
     }
@@ -503,13 +503,13 @@ export function getViewForPhase(viewId, phase) {
           { k: 'Active Pads', v: '2 Sintered Pads (V4 Shuttles)' },
           { k: 'LOX Demand', v: '~195 t / 100 t landed (−53%)' },
           { k: 'Mass Driver Track', v: '2.8–5.6 km · 2.35 km/s' },
-          { k: 'Crew Habitat', v: 'Buried horizontal Starship V4' },
+          { k: 'Crew Habitat', v: '2× Buried horizontal V4 hubs' },
           { k: 'Launch Energy', v: '~1.5 kWh/kg (0 t methane)' },
         ],
         highlights: [
           { color: 'violet', text: 'Electromagnetic Mass Driver launches passive LOX canisters straight to the EML1 catcher (−53% LOX demand vs. P3).' },
-          { color: 'amber', text: 'Enable "Tank Cutaway" (C) to inspect both the buried cryo tank farm and the full-hull pressurized Starship V4 habitat.' },
-          { color: 'emerald', text: 'Fuel-cell / turbine night backup supplies 100 kW using ~23 t methalox vs. ~142 t batteries.' },
+          { color: 'amber', text: 'A second tunnel-linked buried Starship V4 habitat joins in Phase 4—press C to cut away both full-hull pressurized interiors.' },
+          { color: 'emerald', text: 'Zoom in beside the habitat airlocks, cupolas, and Pad 2 to see true-scale (~1.9 m) astronauts beside the 70 m hulls.' },
         ],
       };
     }
@@ -568,7 +568,7 @@ export const ROUTE_CADENCE = {
     4: { rate: 60.0, label: '~60 canisters / cargo (~300 t)' },
   },
   mars_direct: {
-    all: { rate: 0.35, label: '~0.35× (+4.5 tankers / Mars ship)' },
+    all: { rate: 0.35, label: 'Visual only (excluded from lunar math)' },
   },
 };
 

@@ -7,7 +7,7 @@ import {
   createPlasmaMaterial,
   createMethanePlumeMaterial,
   createGlowTexture,
-} from './shaders.js?v=6';
+} from './shaders.js?v=7';
 
 export function createMaterialLibrary(tex) {
   return {
@@ -487,13 +487,10 @@ export function createStarshipVehicle(mats, {
       g.add(bayFrame, baySeam, gantryTop, winBand);
     }
 
-    // Standardized open forward cryogenic docking collar
-    const collar = createDockingCollar(mats, 0.34, detail);
-    collar.position.y = bodyH + noseH - 0.18;
-    g.add(collar);
+  // ---- LUNAR-ONLY SHUTTLE CLEAN OGIVE APEX (all orbital mating uses side-by-side flank quick-disconnects) ----
   }
 
-  // Earth-returning role markings & hero details
+  // Earth-returning role markings (clean seamless tangent-ogive nose tip — no nosecone cap/docking hat)
   if (role === 'aerocapture' || role === 'tanker') {
     const band = new THREE.Mesh(
       new THREE.CylinderGeometry(r * 1.007, r * 1.007, role === 'aerocapture' ? 1.05 : 0.45, segs, 1, true, Math.PI * 0.5, Math.PI),
@@ -501,12 +498,6 @@ export function createStarshipVehicle(mats, {
     );
     band.position.y = bodyH * 0.66;
     g.add(band);
-    if (isHero) {
-      // Forward tank nosecone docking collar ring (flush cap)
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.18, 16), mats.steelDark);
-      cap.position.y = bodyH + noseH - 0.04;
-      g.add(cap);
-    }
   }
 
   if (role === 'crew') {
@@ -855,10 +846,7 @@ export function createStretchedDepotHull(mats, { variant = 'methalox', spinSettl
   g.add(fwdDome);
   outerMeshes.push(fwdDome);
 
-  // Subtle forward pressure-cap & side-by-side flank mating quick-disconnect hardware
-  const qdCollar = createDockingCollar(mats, 0.28, 'mini');
-  qdCollar.position.y = tankH + r * 0.70;
-  g.add(qdCollar);
+  // Clean rounded forward elliptical dome (all orbital refueling mating uses side-by-side flank couplers)
 
   // Aft engine skirt + gold MLI thermal shield + 6 Raptor Vacuum engines ONLY (zero sea-level Raptors!)
   const skirt = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.018, 1.18, 36, 1, true), mats.steelDark);
@@ -1248,19 +1236,14 @@ function createMiniV4DepotHull(mats, { variant = 'methalox', withZBO = false, hu
   const barrel = new THREE.Mesh(new THREE.CylinderGeometry(r, r, tankH, 16), mats.steel);
   g.add(barrel);
 
-  // Forward machined elliptical dome + standardized open cryogenic quick-disconnect collar
+  // Forward machined elliptical dome (smooth nose — side-by-side flank mating only)
   const fwdDome = new THREE.Mesh(
     new THREE.SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, Math.PI * 0.5),
     mats.steel
   );
   fwdDome.scale.set(1, 0.72, 1);
   fwdDome.position.y = halfH;
-  const qdBase = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.44, r * 0.54, r * 0.42, 12), mats.steelDark);
-  qdBase.position.y = halfH + r * 0.74;
-  const qdSeal = new THREE.Mesh(new THREE.TorusGeometry(r * 0.44, r * 0.055, 6, 14), mats.reserveBand);
-  qdSeal.rotation.x = Math.PI / 2;
-  qdSeal.position.y = halfH + r * 0.96;
-  g.add(fwdDome, qdBase, qdSeal);
+  g.add(fwdDome);
 
   // Aft dark engine skirt + gold MLI thermal wrap + chrome lip + 6 Raptor Vacuum engine bells
   const skirtH = 0.145 * hullScale;
@@ -1965,7 +1948,8 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
 
 // Phase 3–4 Buried Horizontal Lunar Starship V4–Derived Habitat (~70 m × 9 m at exact 0.88 diorama scale!)
 // Entire internal volume (aft LOX bay + mid methane bay + forward payload ogive) converted into 2-deck pressurized space.
-function createBuriedStarshipHabitat(mats, moundMatOpaque, moundMatGhost) {
+function createBuriedStarshipHabitat(mats, moundMatOpaque, moundMatGhost, { variant = 'primary' } = {}) {
+  const isExpansion = variant === 'expansion';
   const g = new THREE.Group();
   const s = 0.88; // matches standing V4 shuttles on Pad 1 & Pad 2 (14.0 * 0.88 = 12.32 units = 70 m!)
   const inner = new THREE.Group();
@@ -2029,11 +2013,6 @@ function createBuriedStarshipHabitat(mats, moundMatOpaque, moundMatGhost) {
   cupolaWin.rotation.z = -Math.PI / 2;
   cupolaWin.position.set(noseStartX + noseH * 0.29, cy, 0);
   inner.add(cupolaWin);
-
-  const noseCap = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.18, 14), mats.steelDark);
-  noseCap.rotation.z = -Math.PI / 2;
-  noseCap.position.set(noseStartX + noseH - 0.04, cy, 0);
-  inner.add(noseCap);
 
   // Exposed aft steel ring (engines removed) + bolted pressurized EVA airlock vestibule, suitports & entry ramp (-X end)
   const aftCollar = new THREE.Mesh(new THREE.TorusGeometry(r * 1.02, 0.055, 8, 32), mats.steelDark);
@@ -2158,12 +2137,19 @@ function createBuriedStarshipHabitat(mats, moundMatOpaque, moundMatGhost) {
   });
 
   // Subtle glowing zone ceiling LED rails & atmospheric tint strips so each full-hull deck reads clearly on cutaway
-  const zones = [
-    { x0: -6.75, x1: -4.2, color: 0xe0f2fe }, // 1. Aft EVA suitport staging & robotics workshop (former aft LOX bay)
-    { x0: -4.0,  x1: -0.7, color: 0x38bdf8 }, // 2. Science, geology & medical lab (former fwd LOX bay)
-    { x0: -0.5,  x1: 2.9,  color: 0xfde68a }, // 3. Crew quarters, galley & wardroom (former liquid methane bay)
-    { x0: 3.1,   x1: 5.7,  color: 0x86efac }, // 4. Hydroponics greenhouse & nose cupola lounge (former payload bay)
-  ];
+  const zones = isExpansion
+    ? [
+        { x0: -6.75, x1: -4.2, color: 0xe0f2fe }, // 1. Aft medical clinic & pressurized cross-tunnel hub
+        { x0: -4.0,  x1: -0.7, color: 0x86efac }, // 2. Expanded agricultural hydroponics bay A
+        { x0: -0.5,  x1: 2.9,  color: 0x4ade80 }, // 3. Expanded agricultural hydroponics & bioregenerative bay B
+        { x0: 3.1,   x1: 5.7,  color: 0xfde68a }, // 4. Crew recreation atrium & sunlit observation lounge
+      ]
+    : [
+        { x0: -6.75, x1: -4.2, color: 0xe0f2fe }, // 1. Aft EVA suitport staging & robotics workshop (former aft LOX bay)
+        { x0: -4.0,  x1: -0.7, color: 0x38bdf8 }, // 2. Science, geology & medical lab (former fwd LOX bay)
+        { x0: -0.5,  x1: 2.9,  color: 0xfde68a }, // 3. Crew quarters, galley & wardroom (former liquid methane bay)
+        { x0: 3.1,   x1: 5.7,  color: 0x86efac }, // 4. Hydroponics greenhouse & nose cupola lounge (former payload bay)
+      ];
   zones.forEach((z) => {
     const len = z.x1 - z.x0;
     const xm = (z.x0 + z.x1) * 0.5;
@@ -2188,33 +2174,51 @@ function createBuriedStarshipHabitat(mats, moundMatOpaque, moundMatGhost) {
   workBench.position.set(-5.45, cy + 0.28, -0.12);
   interior.add(workBench);
 
-  // Zone 2 furniture: Science & medical laboratory console racks
-  [-3.25, -2.25, -1.30].forEach((lx) => {
-    const rackU = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.48), mats.hlsWhite);
-    rackU.position.set(lx, cy + 0.38, -0.28);
-    const rackL = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.36, 0.52), mats.steelDark);
-    rackL.position.set(lx, cy - 0.13, -0.18);
-    interior.add(rackU, rackL);
-  });
-
-  // Zone 3 furniture: Crew quarter cabin dividers (upper deck) + communal wardroom dining table (lower deck)
-  for (let c = 0; c < 4; c++) {
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, r * 1.15), wallMat);
-    wall.position.set(-0.05 + c * 0.78, cy + 0.42, -0.16);
-    interior.add(wall);
-  }
-  const table = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.18, 0.58), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.6 }));
-  table.position.set(1.2, cy - 0.20, 0.04);
-  interior.add(table);
-
-  // Zone 4 furniture: Stacked emerald hydroponics plant racks tapering inside the forward ogive nosecone
-  [[3.75, 1.12, 0.96], [4.95, 1.02, 0.62]].forEach(([gx, glen, gw]) => {
-    [-0.18, 0.32].forEach((gyOff) => {
-      const tray = new THREE.Mesh(new THREE.BoxGeometry(glen, 0.18, gw), greenPlantMat);
-      tray.position.set(gx, cy + gyOff, -0.06);
-      interior.add(tray);
+  // Zone 2–4 interior outfitting tailored to habitat role
+  if (isExpansion) {
+    // Full double-bay vertical hydroponics trays + recreation lounge seating in nosecone
+    [-3.1, -1.65, 0.35, 1.95].forEach((gx) => {
+      [-0.18, 0.32].forEach((gyOff) => {
+        const tray = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.19, 1.06), greenPlantMat);
+        tray.position.set(gx, cy + gyOff, -0.06);
+        interior.add(tray);
+      });
     });
-  });
+    const lounge = new THREE.Mesh(
+      new THREE.BoxGeometry(1.85, 0.22, 0.72),
+      new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.6 })
+    );
+    lounge.position.set(4.15, cy - 0.19, 0);
+    interior.add(lounge);
+  } else {
+    // Zone 2 furniture: Science & medical laboratory console racks
+    [-3.25, -2.25, -1.30].forEach((lx) => {
+      const rackU = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.48), mats.hlsWhite);
+      rackU.position.set(lx, cy + 0.38, -0.28);
+      const rackL = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.36, 0.52), mats.steelDark);
+      rackL.position.set(lx, cy - 0.13, -0.18);
+      interior.add(rackU, rackL);
+    });
+
+    // Zone 3 furniture: Crew quarter cabin dividers (upper deck) + communal wardroom dining table (lower deck)
+    for (let c = 0; c < 4; c++) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, r * 1.15), wallMat);
+      wall.position.set(-0.05 + c * 0.78, cy + 0.42, -0.16);
+      interior.add(wall);
+    }
+    const table = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.18, 0.58), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.6 }));
+    table.position.set(1.2, cy - 0.20, 0.04);
+    interior.add(table);
+
+    // Zone 4 furniture: Stacked emerald hydroponics plant racks tapering inside the forward ogive nosecone
+    [[3.75, 1.12, 0.96], [4.95, 1.02, 0.62]].forEach(([gx, glen, gw]) => {
+      [-0.18, 0.32].forEach((gyOff) => {
+        const tray = new THREE.Mesh(new THREE.BoxGeometry(glen, 0.18, gw), greenPlantMat);
+        tray.position.set(gx, cy + gyOff, -0.06);
+        interior.add(tray);
+      });
+    });
+  }
 
   inner.add(interior);
 
@@ -2227,6 +2231,59 @@ function createBuriedStarshipHabitat(mats, moundMatOpaque, moundMatGhost) {
     });
     interior.visible = on;
   };
+  return g;
+}
+
+// True 1:1 scale suited lunar EVA astronaut (~1.90 m tall = 0.334 diorama units at 12.32 units = 70 m Starship V4!)
+function createAstronaut(sharedMats, { stripeMat, pose = 'stand', staff = false } = {}) {
+  const g = new THREE.Group();
+  const rig = new THREE.Group();
+  rig.scale.setScalar(0.176); // exact 12.32 / 70.0 diorama units per meter
+  g.add(rig);
+
+  const { suitWhite, visorGold, bootDark, ledCyan } = sharedMats;
+  const addPart = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, rz);
+    m.castShadow = true;
+    rig.add(m);
+    return m;
+  };
+
+  // Boots & pressurized legs (planted cleanly at y = 0)
+  const stride = pose === 'walk' ? 0.28 : 0.0;
+  addPart(new THREE.BoxGeometry(0.20, 0.14, 0.30), bootDark, -0.14, 0.07, stride * 0.45);
+  addPart(new THREE.BoxGeometry(0.20, 0.14, 0.30), bootDark,  0.14, 0.07, -stride * 0.45);
+  addPart(new THREE.CylinderGeometry(0.11, 0.10, 0.78, 8), suitWhite, -0.14, 0.52, stride * 0.22, -stride);
+  addPart(new THREE.CylinderGeometry(0.11, 0.10, 0.78, 8), suitWhite,  0.14, 0.52, -stride * 0.22, stride);
+  addPart(new THREE.CylinderGeometry(0.118, 0.118, 0.10, 8), stripeMat, -0.14, 0.62, stride * 0.14, -stride);
+  addPart(new THREE.CylinderGeometry(0.118, 0.118, 0.10, 8), stripeMat,  0.14, 0.62, -stride * 0.14, stride);
+
+  // Hard upper torso, chest control module & PLSS life-support backpack
+  addPart(new THREE.BoxGeometry(0.48, 0.60, 0.32), suitWhite, 0, 1.19, 0);
+  addPart(new THREE.BoxGeometry(0.24, 0.18, 0.10), bootDark, 0, 1.24, 0.19);
+  addPart(new THREE.BoxGeometry(0.44, 0.68, 0.26), suitWhite, 0, 1.27, -0.26);
+  addPart(new THREE.BoxGeometry(0.36, 0.07, 0.18), stripeMat, 0, 1.62, -0.26);
+  addPart(new THREE.SphereGeometry(0.038, 6, 6), ledCyan, 0.14, 1.54, -0.39);
+
+  // Helmet & reflective gold solar sun-visor (top at ~1.90 m)
+  addPart(new THREE.SphereGeometry(0.215, 12, 10), suitWhite, 0, 1.68, 0.01);
+  addPart(new THREE.SphereGeometry(0.188, 12, 10, -Math.PI * 0.42, Math.PI * 0.84, Math.PI * 0.18, Math.PI * 0.58), visorGold, 0, 1.69, 0.055);
+
+  // Articulated arms (natural stand, walking stride, or raised pointing/waving arm)
+  const rArmRx = pose === 'wave' ? -2.25 : staff ? -0.68 : -stride * 0.9;
+  const rArmRz = pose === 'wave' ? -0.35 : -0.16;
+  const rArmY  = pose === 'wave' ? 1.62 : 1.16;
+  const rArmZ  = pose === 'wave' ? 0.14 : staff ? 0.18 : 0;
+  addPart(new THREE.CylinderGeometry(0.085, 0.075, 0.58, 8), suitWhite, -0.32, 1.16, stride * 0.15, stride * 0.9, 0, 0.16);
+  addPart(new THREE.CylinderGeometry(0.085, 0.075, 0.58, 8), suitWhite,  0.32, rArmY, rArmZ, rArmRx, 0, rArmRz);
+  addPart(new THREE.CylinderGeometry(0.093, 0.093, 0.08, 8), stripeMat, -0.33, 1.26, stride * 0.10, stride * 0.9, 0, 0.16);
+
+  if (staff) {
+    addPart(new THREE.CylinderGeometry(0.025, 0.025, 2.05, 6), bootDark, 0.39, 1.02, 0.38, 0.06);
+    addPart(new THREE.SphereGeometry(0.06, 6, 6), ledCyan, 0.39, 2.06, 0.44);
+  }
   return g;
 }
 
@@ -2274,8 +2331,8 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
 
   const heightAt = (x, z) => {
     const r = Math.hypot(x, z);
-    // Keep central industrial & Phase 3–4 habitat plateau (~r < 29) flat & graded
-    const flatMask = Math.min(1, Math.max(0, (r - 29) / 22));
+    // Keep central industrial & Phase 3–4 twin-habitat plateau (~r < 37) flat & graded
+    const flatMask = Math.min(1, Math.max(0, (r - 37) / 20));
     const fm = flatMask * flatMask * (3 - 2 * flatMask);
     // Rolling ridges & distant crater rim wall
     const ridge =
@@ -2323,7 +2380,7 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
   for (let i = 0; i < 48; i++) {
     const ang = (i * 2.39996) % (Math.PI * 2);
-    const rad = 32 + (i % 7) * 8.5;
+    const rad = 39 + (i % 7) * 8.0;
     const rx = Math.cos(ang) * rad;
     const rz = Math.sin(ang) * rad;
     const rock = new THREE.Mesh(rockGeo, regolithMat);
@@ -2548,10 +2605,105 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
   }
   stage.add(p1OutpostGroup);
 
-  // ---- PHASE 3–4 BURIED HORIZONTAL STARSHIP V4–DERIVED HABITAT (full hull converted to pressurized space!) ----
-  const starshipHab = createBuriedStarshipHabitat(mats, moundMatOpaque, moundMatGhost);
-  starshipHab.position.set(-8.8, 0, 22.8);
+  // ---- PHASE 3–4 BURIED HORIZONTAL STARSHIP V4–DERIVED HABITATS (full hulls converted to pressurized space!) ----
+  const starshipHab = createBuriedStarshipHabitat(mats, moundMatOpaque, moundMatGhost, { variant: 'primary' });
+  starshipHab.position.set(-8.8, 0, 22.4);
   stage.add(starshipHab);
+
+  // Phase 4 ONLY: Second parallel buried Starship V4 habitat linked at the aft EVA airlocks by a pressurized cross-tunnel!
+  const starshipHab2 = createBuriedStarshipHabitat(mats, moundMatOpaque, moundMatGhost, { variant: 'expansion' });
+  starshipHab2.position.set(-8.8, 0, 28.4);
+  stage.add(starshipHab2);
+
+  const habLinkTunnel = new THREE.Group();
+  const linkX = -8.8 - 7.96 * 0.88; // aligns straight between Habitat 1 & Habitat 2 aft airlock vestibules!
+  const linkY = (1.06 - 0.18) * 0.88;
+  const linkTube = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 5.1, 20), mats.hlsWhite);
+  linkTube.rotation.x = Math.PI / 2;
+  linkTube.position.set(linkX, linkY, 25.4);
+  linkTube.castShadow = true;
+  habLinkTunnel.add(linkTube);
+  [23.3, 25.4, 27.5].forEach((lz, idx) => {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.46, 0.042, 8, 20),
+      idx === 1 ? mats.steelChrome : mats.reserveBand
+    );
+    ring.position.set(linkX, linkY, lz);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.62, linkY - 0.25, 0.24), mats.steelDark);
+    leg.position.set(linkX, (linkY - 0.25) * 0.5, lz);
+    habLinkTunnel.add(ring, leg);
+  });
+  const linkWin = new THREE.Mesh(
+    new THREE.BoxGeometry(0.06, 0.18, 0.72),
+    new THREE.MeshBasicMaterial({ color: 0xfef08a, toneMapped: false })
+  );
+  linkWin.position.set(linkX + 0.43, linkY + 0.06, 25.4);
+  const linkO2 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5.2, 8), new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.35, metalness: 0.65 }));
+  linkO2.rotation.x = Math.PI / 2;
+  linkO2.position.set(linkX + 0.62, 0.42, 25.4);
+  const linkPwr = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 5.2, 8), mats.reserveBand);
+  linkPwr.rotation.x = Math.PI / 2;
+  linkPwr.position.set(linkX + 0.80, 0.42, 25.4);
+  habLinkTunnel.add(linkWin, linkO2, linkPwr);
+  stage.add(habLinkTunnel);
+
+  // ---- TRUE 1:1 HUMAN-SCALE EVA ASTRONAUTS (~1.90 m tall beside 70 m Starship V4 hulls!) ----
+  const astroShared = {
+    suitWhite: new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: new THREE.Color(0x475569), emissiveIntensity: 0.34, roughness: 0.38, metalness: 0.06 }),
+    visorGold: new THREE.MeshStandardMaterial({ color: 0xf6c04c, emissive: new THREE.Color(0x854d0e), emissiveIntensity: 0.32, roughness: 0.08, metalness: 0.96 }),
+    bootDark: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.25 }),
+    ledCyan: new THREE.MeshBasicMaterial({ color: 0x38bdf8, toneMapped: false }),
+  };
+  const stripeRed = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.45 });
+  const stripeBlue = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.45 });
+  const stripeAmber = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45 });
+  const spawnCrew = (specs) => {
+    const grp = new THREE.Group();
+    specs.forEach(([x, z, ry, stripeMat, pose, staff = false]) => {
+      const a = createAstronaut(astroShared, { stripeMat, pose, staff });
+      a.position.set(x, 0, z);
+      a.rotation.y = ry;
+      grp.add(a);
+    });
+    stage.add(grp);
+    return grp;
+  };
+  // Phase 1 Artemis early outpost crew (near portable habitat, pilot demo & footpad of 70 m lander)
+  const astroP1 = spawnCrew([
+    [-0.6, 6.2, 0.65, stripeRed, 'wave', false],
+    [ 0.1, 7.1, -0.55, stripeBlue, 'stand', true],
+    [-3.3, -0.4, -1.35, stripeAmber, 'walk', true],
+    [11.4, 12.8, 2.35, stripeRed, 'stand', false],
+    [12.2, 13.5, 2.55, stripeBlue, 'wave', true],
+  ]);
+  // Compact neutral expedition marker banner near Phase 1 portable habitat
+  const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.56, 6), mats.steelChrome);
+  flagPole.position.set(-1.9, 0.28, 8.6);
+  const flagCloth = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.18, 0.012), mats.loxBand);
+  flagCloth.position.set(-1.75, 0.47, 8.6);
+  astroP1.add(flagPole, flagCloth);
+
+  // Phases 2–4 base operations crew (beside Pad 2 70 m Starship, Crew Return Reserve & ISRU plant)
+  const astroP2 = spawnCrew([
+    [ 9.0, 13.6, 2.25, stripeRed, 'wave', false],
+    [ 9.7, 14.3, 2.50, stripeBlue, 'stand', true],
+    [-6.6,  8.9, -0.90, stripeAmber, 'stand', false],
+    [-11.1, -7.8, 0.30, stripeBlue, 'walk', true],
+    [-10.2, -7.4, -0.45, stripeAmber, 'stand', false],
+  ]);
+  // Phases 3–4 Habitat 1 EVA team (aft airlock apron + right beside white forward cupola nosecone!)
+  const astroP3 = spawnCrew([
+    [-17.4, 21.8, 0.80, stripeRed, 'stand', true],
+    [-16.8, 23.0, 0.35, stripeBlue, 'walk', false],
+    [ -2.1, 23.7, 0.55, stripeRed, 'wave', false],
+    [ -1.3, 22.9, -0.40, stripeAmber, 'stand', true],
+  ]);
+  // Phase 4 expansion crew (Habitat 2 cupola apron & Mass Driver loading breech)
+  const astroP4 = spawnCrew([
+    [ -2.3, 29.4, 0.45, stripeBlue, 'walk', true],
+    [ -1.5, 28.6, -0.60, stripeRed, 'wave', false],
+    [-20.2, -18.8, -0.85, stripeAmber, 'stand', true],
+  ]);
 
   // ---- PHASE 3–4 EXPANDED MODULAR ISRU WING (supports high-throughput EML1 LOX export!) ----
   const isruExpand = new THREE.Group();
@@ -2759,7 +2911,8 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
     { pos: new THREE.Vector3(-8.5, 5.4, -12), text: 'Expanded ISRU Oxygen Plant', sub: '~415 t LOX / 100 t landed · Feeds EML1 export', color: '#e2e8f0', phaseMin: 3, phaseMax: 3 },
     { pos: new THREE.Vector3(-8.5, 5.4, -12), text: 'ISRU Oxygen Plant (Open Trade)', sub: '~195 t LOX / 100 t landed · Mass driver (−53%)', color: '#e2e8f0', phaseMin: 4 },
     { pos: new THREE.Vector3(-10.5, 1.4, 15.6), text: 'Lunar-Night Backup Power', sub: 'Fuel cell / turbine · 23 t vs 142 t batteries', color: '#10b981', phaseMin: 2 },
-    { pos: new THREE.Vector3(-7.6, -0.2, 29.4), text: 'Buried Starship V4 Habitat', sub: '70 m × 9 m · Full hull pressurized · Press C cutaway', color: '#fde68a', phaseMin: 3 },
+    { pos: new THREE.Vector3(-7.6, -0.2, 27.6), text: 'Buried Starship V4 Habitat', sub: '70 m × 9 m · Full hull pressurized · Press C cutaway', color: '#fde68a', phaseMin: 3, phaseMax: 3 },
+    { pos: new THREE.Vector3(-7.4, -0.2, 33.8), text: 'Twin Buried Starship V4 Habitats', sub: '2× 70 m × 9 m · Tunnel-linked · Press C cutaway', color: '#fde68a', phaseMin: 4 },
     { pos: new THREE.Vector3(1.5, 4.2, 0), text: 'Plume Blast Berm', sub: 'Protects depot from landing ejecta', color: '#cbd5e1', phaseMin: 2 },
 
     // Landed vehicles per phase
@@ -2778,6 +2931,7 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
       tankCutawayMeshes.forEach((m) => (m.material = on ? mats.steelCutaway : mats.steel));
       tankLiquids.forEach((l) => (l.visible = on));
       starshipHab.userData.setCutaway(on);
+      starshipHab2.userData.setCutaway(on);
     },
     setPhase: (phase) => {
       const isP1 = phase === 1;
@@ -2790,6 +2944,12 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
       isru.visible = hasDepot;
       isruExpand.visible = hasEml1;
       starshipHab.visible = hasEml1;
+      starshipHab2.visible = hasMD;
+      habLinkTunnel.visible = hasMD;
+      astroP1.visible = isP1;
+      astroP2.visible = hasDepot;
+      astroP3.visible = hasEml1;
+      astroP4.visible = hasMD;
       powerHub.visible = hasDepot;
       berm.visible = hasDepot;
       pad2Group.visible = hasDepot;

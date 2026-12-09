@@ -324,7 +324,7 @@ export function createFlowArcMaterial(colorHex, baseAlpha = 0.46) {
       void main() {
         float edgeFade = smoothstep(0.0, 0.035, vUv.x) * smoothstep(1.0, 0.965, vUv.x);
         vec3 col = mix(uColor * 0.88, uColor * 1.32 + vec3(0.08), uHover);
-        float alpha = clamp(uBaseAlpha, 0.0, 0.92) * edgeFade;
+        float alpha = clamp(uBaseAlpha, 0.0, 0.98) * edgeFade;
         gl_FragColor = vec4(col, alpha);
       }
     `,
