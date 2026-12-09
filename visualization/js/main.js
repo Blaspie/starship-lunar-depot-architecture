@@ -4,7 +4,7 @@ import { EffectComposer } from '../vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/postprocessing/OutputPass.js';
-import { PHASES, VIEWS, ROUTE_INFO, getViewForPhase, getRouteCadence } from './data.js?v=5';
+import { PHASES, VIEWS, ROUTE_INFO, getViewForPhase, getRouteCadence } from './data.js?v=6';
 import {
   loadPlanetTextures,
   createStainlessTextures,
@@ -15,7 +15,7 @@ import {
   createLandingPadTexture,
   createRegolithTexture,
   createMLITexture,
-} from './textures.js?v=5';
+} from './textures.js?v=6';
 import {
   createEarthMaterial,
   createCloudMaterial,
@@ -23,7 +23,7 @@ import {
   createAtmosphereMaterial,
   createFlowArcMaterial,
   createGravityPotentialMaterial,
-} from './shaders.js?v=5';
+} from './shaders.js?v=6';
 import {
   createMaterialLibrary,
   createStarshipVehicle,
@@ -33,7 +33,7 @@ import {
   createHeroLEOStage,
   createHeroEML1Stage,
   createHeroSurfaceStage,
-} from './models.js?v=5';
+} from './models.js?v=6';
 
 // =========================================================================
 // INITIALIZATION & RENDERER
@@ -1075,10 +1075,10 @@ function buildCislunarStage(tex, mats) {
     gravityGroup.add(ftoPinGroup);
     dynamicGroup.add(gravityGroup);
 
-    const leoLabelY = leoNodePt.y + (isTrueScale ? 5.2 : eR * 1.32);
+    const leoLabelY = isTrueScale ? 5.2 : -eR * 1.32;
     const labels = [
-      { pos: new THREE.Vector3(leoNodePt.x - (isTrueScale ? 0 : 2.2), leoLabelY, leoNodePt.z), text: 'LEO Depot', sub: '~3,000 t V4 · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo', phaseMax: 1 },
-      { pos: new THREE.Vector3(leoNodePt.x - (isTrueScale ? 0 : 1.0), leoLabelY, leoNodePt.z), text: 'Dual LEO Depots', sub: '2× 3,000 t V4 · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo', phaseMin: 2 },
+      { pos: new THREE.Vector3(leoNodePt.x - (isTrueScale ? 0 : 1.0), leoLabelY, leoNodePt.z), text: 'LEO Depot', sub: '~3,000 t V4 · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo', phaseMax: 1 },
+      { pos: new THREE.Vector3(leoNodePt.x + (isTrueScale ? 0 : 0.4), leoLabelY, leoNodePt.z), text: 'Dual LEO Depots', sub: '2× 3,000 t V4 · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo', phaseMin: 2 },
       { pos: new THREE.Vector3(ftoNodePt.x, ftoNodePt.y + (isTrueScale ? 5.8 : 4.2), ftoNodePt.z), text: 'Temp. Final Tanking Orbit', sub: '~281 × 34,500 km · Phase 1 only', color: '#c084fc', phaseMax: 1 },
       { pos: new THREE.Vector3(eml1X - (isTrueScale ? 2.4 : 2.8), yLeOut + (isTrueScale ? 3.2 : 2.1), 0), text: 'EML1 Methalox Depot', sub: '~58,000 km lunar alt. · Click to inspect', color: '#38bdf8', clickView: 'eml1', phaseMin: 3 },
       { pos: new THREE.Vector3(mX + mR * (isTrueScale ? 5.4 : 2.15), mR * (isTrueScale ? 5.8 : 2.75), 0), text: 'Powered Lunar Flyby', sub: '~150–200 km perilune Oberth · −0.30 km/s', color: '#f59e0b', phaseMin: 3 },
@@ -1175,30 +1175,17 @@ function buildCislunarStage(tex, mats) {
 
       const pl = sh.userData.plume;
       if (pl) {
-        // Flare methane plume brightly during lunar perilune Oberth burn on powered flyby routes!
-        let oberthBoost = 1.0;
-        if (pool.hasLunarFlyby) {
-          const distMoon = Math.hypot(
-            sh.position.x - geomState.mX,
-            sh.position.y,
-            sh.position.z
-          ) / geomState.mR;
-          const proxLim = geomState.isTrueScale ? 5.4 : 2.45;
-          const prox = Math.max(0, Math.min(1, (proxLim - distMoon) / (geomState.isTrueScale ? 2.2 : 0.95)));
-          oberthBoost = 1.0 + 0.55 * prox * prox;
-        }
-        // Throttle methane plume back slightly during Earth aerocapture plasma skip-pass & near dock endpoints
-        const plInt = Math.min(1.35, Math.min(1.0, sc) * (1.0 - plasmaSq * 0.85) * (0.85 + 0.15 * oberthBoost));
-        const lenBoost = (geomState.isTrueScale ? 1.85 : 1.0) * oberthBoost;
-        const widBoost = (geomState.isTrueScale ? 1.65 : 1.0) * (1.0 + (oberthBoost - 1.0) * 0.45);
-        const flick = 0.94 + 0.06 * Math.sin(t * 39.0 + pl.seed * 4.3);
-        pl.group.scale.set(widBoost, pl.baseLength * lenBoost * flick, widBoost);
+        // Keep thruster plumes a clean, constant size across the entire route (no flyby flare or flicker bloat)
+        const plInt = Math.min(1.0, sc) * (1.0 - plasmaSq * 0.85);
+        const lenBoost = geomState.isTrueScale ? 1.85 : 1.0;
+        const widBoost = geomState.isTrueScale ? 1.65 : 1.0;
+        pl.group.scale.set(widBoost, pl.baseLength * lenBoost, widBoost);
         pl.outerMat.uniforms.uTime.value = t;
         pl.outerMat.uniforms.uIntensity.value = plInt;
         pl.innerMat.uniforms.uTime.value = t;
         pl.innerMat.uniforms.uIntensity.value = plInt;
-        pl.sprite.material.opacity = Math.min(1.0, 0.96 * plInt * flick);
-        pl.sprite.scale.setScalar(pl.baseSpriteScale * (geomState.isTrueScale ? 1.95 : 1.0) * (1.0 + (oberthBoost - 1.0) * 0.55) * flick);
+        pl.sprite.material.opacity = Math.min(1.0, 0.94 * plInt);
+        pl.sprite.scale.setScalar(pl.baseSpriteScale * (geomState.isTrueScale ? 1.95 : 1.0));
       }
     }
     for (let i = slot; i < pool.ships.length; i++) {
@@ -1444,9 +1431,9 @@ async function bootstrap() {
   const CAMERA_PRESETS = {
     cislunar:  { pos: [0, 19, 70],     target: [0, 0, 0],        minD: 2.8, maxD: 240 },
     truescale: { pos: [0, 52, 168],    target: [0, 0, 0],        minD: 2.0, maxD: 420 },
-    leo:       { pos: [19, 11.8, 39],  target: [4.2, 0.8, -0.4], minD: 5,   maxD: 95  },
-    eml1:      { pos: [0, 11.5, 48],   target: [0.5, 0, 0.5],    minD: 6,   maxD: 130 },
-    surface:   { pos: [19, 25, 53],    target: [0.5, 3.8, -1.5], minD: 8,   maxD: 140 },
+    leo:       { pos: [10, 15.5, 31],  target: [-0.8, 0.9, 0.6], minD: 5,   maxD: 95  },
+    eml1:      { pos: [9, 13.5, 29],   target: [-0.8, 0.7, 0.2], minD: 6,   maxD: 130 },
+    surface:   { pos: [12, 27, 62],    target: [-4.5, 2.8, 2.0], minD: 8,   maxD: 140 },
   };
 
   const inspectorEl = document.getElementById('inspector');

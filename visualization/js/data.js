@@ -282,10 +282,10 @@ export const VIEWS = {
     title: 'Paired EML1 Methalox Depot',
     subtitle: '~58,000 km Lunar Alt. · Benign Thermal · Anytime Polar Access',
     description:
-      'Two stretched Starship depot modules joined nose-to-nose across a fixed central truss in a non-rotating, three-axis-stabilized attitude—eliminating rotary cryogenic fluid seals, simplifying ship docking, and keeping sunshields rigidly oriented toward the Sun. Uses thruster ullage settling during transfer, mirroring the LEO depots.',
+      'Two stretched Starship depot modules joined parallel side-by-side across rigid cross-truss bridges in a non-rotating, three-axis-stabilized attitude—eliminating rotary cryogenic fluid seals, matching SpaceX side-by-side orbital refilling so gentle linear settling pushes propellant aft in all tanks simultaneously, and keeping sunshields oriented toward the Sun.',
     specs: [
       { k: 'Station-Keeping', v: '~10–30 m/s per year' },
-      { k: 'Attitude Control', v: 'Three-axis stabilized (no spin)' },
+      { k: 'Mating / Attitude', v: 'Side-by-side · Non-rotating' },
       { k: 'Planetary Sky View', v: 'Moon 3.3° · Earth 2.2° (<0.1%)' },
       { k: 'EML1 → South Pole', v: '~2.55 km/s (anytime window)' },
       { k: 'Earth-Return Burn', v: '~0.44 km/s (lunar flyby)' },
@@ -371,7 +371,7 @@ export function getViewForPhase(viewId, phase) {
           { k: 'Cooling Power', v: '~32 kW · ~320 m² solar' },
         ],
         highlights: [
-          { color: 'violet', text: 'Docked 9-engine V4 Earth tanker transfers combined methalox (LOX + methane) into Depot A.' },
+          { color: 'violet', text: 'Tanker docks parallel side-by-side (SpaceX concept) to transfer combined methalox into Depot A.' },
           { color: 'cyan', text: 'Depot B (methane-heavy, +3,000 t) joins in Phase 2 once surface ISRU begins.' },
           { color: 'amber', text: 'Enable "Tank Cutaway" (C) to inspect anti-slosh baffles and the vacuum-jacketed double common bulkhead.' },
         ],
@@ -397,7 +397,7 @@ export function getViewForPhase(viewId, phase) {
         badge: 'NODE 2 · PHASE 3 · EARTH–MOON L1 HALO',
         specs: [
           { k: 'Station-Keeping', v: '~10–30 m/s per year' },
-          { k: 'Attitude Control', v: 'Three-axis stabilized (no spin)' },
+          { k: 'Mating / Attitude', v: 'Side-by-side · Non-rotating' },
           { k: 'LOX Export Method', v: 'Lunar-Only Shuttle (Chemical)' },
           { k: 'EML1 → South Pole', v: '~2.55 km/s (anytime window)' },
           { k: 'Earth-Return Burn', v: '~0.44 km/s (lunar flyby)' },
@@ -405,7 +405,7 @@ export function getViewForPhase(viewId, phase) {
         ],
         highlights: [
           { color: 'emerald', text: 'Green-striped tank is the physically isolated multi-mission Crew Return Reserve.' },
-          { color: 'cyan', text: 'Approaching V4 Lunar-Only Shuttle lifts ~1,050 t LOX up from the South Pole and returns methane.' },
+          { color: 'cyan', text: 'Side-mated V4 Lunar-Only Shuttle lifts ~1,050 t LOX from the South Pole and returns methane via flank couplers.' },
           { color: 'amber', text: 'Switch to Phase 4 to activate the electromagnetic Mass-Driver LOX Catcher.' },
         ],
       };
@@ -416,7 +416,7 @@ export function getViewForPhase(viewId, phase) {
         badge: 'NODE 2 · PHASE 4 · MASS DRIVER ACTIVE',
         specs: [
           { k: 'Station-Keeping', v: '~10–30 m/s per year' },
-          { k: 'Attitude Control', v: 'Three-axis stabilized (no spin)' },
+          { k: 'Mating / Attitude', v: 'Side-by-side · Non-rotating' },
           { k: 'LOX Export Method', v: 'Electromagnetic Mass Driver' },
           { k: 'EML1 → South Pole', v: '~2.55 km/s (anytime window)' },
           { k: 'Earth-Return Burn', v: '~0.44 km/s (lunar flyby)' },
@@ -484,13 +484,13 @@ export function getViewForPhase(viewId, phase) {
           { k: 'Active Pads', v: '2 Sintered Pads (V4 Shuttles)' },
           { k: 'LOX Demand', v: '~415 t / 100 t landed (4.8× P2)' },
           { k: 'Methane Supply', v: 'Via EML1 (~4.5 t/t, −44%)' },
+          { k: 'Crew Habitat', v: 'Buried horizontal Starship V4' },
           { k: 'Thermal Overburden', v: '0.5–1.0 m regolith shielding' },
-          { k: 'Lunar-Night Backup', v: '100 kW = 23 t methalox' },
         ],
         highlights: [
+          { color: 'amber', text: 'Buried horizontal Starship V4 habitat converts the entire ~70 m × 9 m hull into pressurized decks (press C for cutaway).' },
           { color: 'cyan', text: 'Expanded ISRU plant + Pad 1 V4 LOX Shuttle lift ~1,050 t oxygen up to the EML1 hub.' },
           { color: 'emerald', text: 'Both pads host tile-less 6-Vacuum-engine V4 shuttles—keeping Earth heat shields away from dust.' },
-          { color: 'violet', text: 'Switch to Phase 4 to deploy the Electromagnetic Mass Driver and cut LOX demand by ~53%.' },
         ],
       };
     }
@@ -503,13 +503,13 @@ export function getViewForPhase(viewId, phase) {
           { k: 'Active Pads', v: '2 Sintered Pads (V4 Shuttles)' },
           { k: 'LOX Demand', v: '~195 t / 100 t landed (−53%)' },
           { k: 'Mass Driver Track', v: '2.8–5.6 km · 2.35 km/s' },
+          { k: 'Crew Habitat', v: 'Buried horizontal Starship V4' },
           { k: 'Launch Energy', v: '~1.5 kWh/kg (0 t methane)' },
-          { k: 'Lunar-Night Backup', v: '100 kW = 23 t methalox' },
         ],
         highlights: [
-          { color: 'violet', text: 'Electromagnetic Mass Driver launches passive LOX canisters straight to the EML1 catcher.' },
-          { color: 'cyan', text: 'Eliminating chemical LOX export cuts lunar oxygen mining demand from ~415 t down to ~195 t per 100 t landed.' },
-          { color: 'emerald', text: 'Enable "Tank Cutaway" (C) to inspect the regolith-buried LOX and methane tank farm.' },
+          { color: 'violet', text: 'Electromagnetic Mass Driver launches passive LOX canisters straight to the EML1 catcher (−53% LOX demand vs. P3).' },
+          { color: 'amber', text: 'Enable "Tank Cutaway" (C) to inspect both the buried cryo tank farm and the full-hull pressurized Starship V4 habitat.' },
+          { color: 'emerald', text: 'Fuel-cell / turbine night backup supplies 100 kW using ~23 t methalox vs. ~142 t batteries.' },
         ],
       };
     }

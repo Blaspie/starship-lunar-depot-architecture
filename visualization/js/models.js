@@ -7,7 +7,7 @@ import {
   createPlasmaMaterial,
   createMethanePlumeMaterial,
   createGlowTexture,
-} from './shaders.js?v=5';
+} from './shaders.js?v=6';
 
 export function createMaterialLibrary(tex) {
   return {
@@ -18,18 +18,21 @@ export function createMaterialLibrary(tex) {
       roughnessMap: tex.steel.roughnessMap,
       roughness: 0.24,
       metalness: 0.94,
+      side: THREE.DoubleSide,
       envMapIntensity: 1.35,
     }),
     steelChrome: new THREE.MeshStandardMaterial({
       color: 0xdce4ee,
       roughness: 0.16,
       metalness: 0.96,
+      side: THREE.DoubleSide,
       envMapIntensity: 1.45,
     }),
     steelDark: new THREE.MeshStandardMaterial({
       color: 0x4b5563,
       roughness: 0.42,
       metalness: 0.86,
+      side: THREE.DoubleSide,
       envMapIntensity: 1.1,
     }),
     steelCutaway: new THREE.MeshPhysicalMaterial({
@@ -47,6 +50,7 @@ export function createMaterialLibrary(tex) {
       bumpScale: 0.025,
       roughness: 0.36,
       metalness: 0.78,
+      side: THREE.DoubleSide,
       envMapIntensity: 1.15,
     }),
     tpsBlack: new THREE.MeshStandardMaterial({
@@ -57,17 +61,20 @@ export function createMaterialLibrary(tex) {
       color: 0xffffff,
       roughness: 0.62,
       metalness: 0.22,
+      side: THREE.DoubleSide,
       envMapIntensity: 1.05,
     }),
     tpsFlat: new THREE.MeshStandardMaterial({
       color: 0x1b1f27,
       roughness: 0.66,
       metalness: 0.22,
+      side: THREE.DoubleSide,
     }),
     hlsWhite: new THREE.MeshStandardMaterial({
       color: 0xedf2f7,
       roughness: 0.34,
       metalness: 0.08,
+      side: THREE.DoubleSide,
       envMapIntensity: 0.95,
     }),
     solar: new THREE.MeshStandardMaterial({
@@ -114,6 +121,7 @@ export function createMaterialLibrary(tex) {
       color: 0x7c6a55,
       roughness: 0.38,
       metalness: 0.88,
+      side: THREE.DoubleSide,
     }),
     raptorCavity: new THREE.MeshStandardMaterial({
       color: 0x14171c,
@@ -124,10 +132,11 @@ export function createMaterialLibrary(tex) {
     cabinGlass: new THREE.MeshPhysicalMaterial({
       color: 0x0a1628,
       emissive: new THREE.Color(0xffe0a8),
-      emissiveIntensity: 0.38,
+      emissiveIntensity: 0.42,
       roughness: 0.06,
       metalness: 0.85,
       clearcoat: 1.0,
+      side: THREE.DoubleSide,
     }),
     loxBand: new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
@@ -135,6 +144,7 @@ export function createMaterialLibrary(tex) {
       emissiveIntensity: 0.55,
       roughness: 0.32,
       metalness: 0.42,
+      side: THREE.DoubleSide,
     }),
     ch4Band: new THREE.MeshStandardMaterial({
       color: 0xf59e0b,
@@ -142,6 +152,7 @@ export function createMaterialLibrary(tex) {
       emissiveIntensity: 0.55,
       roughness: 0.32,
       metalness: 0.42,
+      side: THREE.DoubleSide,
     }),
     methBand: new THREE.MeshStandardMaterial({
       color: 0xa855f7,
@@ -149,6 +160,7 @@ export function createMaterialLibrary(tex) {
       emissiveIntensity: 0.52,
       roughness: 0.32,
       metalness: 0.42,
+      side: THREE.DoubleSide,
     }),
     reserveBand: new THREE.MeshStandardMaterial({
       color: 0x10b981,
@@ -156,6 +168,7 @@ export function createMaterialLibrary(tex) {
       emissiveIntensity: 0.65,
       roughness: 0.32,
       metalness: 0.38,
+      side: THREE.DoubleSide,
     }),
     copvWrap: new THREE.MeshStandardMaterial({
       color: 0x3a3632,
@@ -197,11 +210,13 @@ export function createMaterialLibrary(tex) {
       color: 0x8b98a8,
       roughness: 0.38,
       metalness: 0.82,
+      side: THREE.DoubleSide,
     }),
     whitePaint: new THREE.MeshStandardMaterial({
       color: 0xe8eef5,
       roughness: 0.42,
       metalness: 0.14,
+      side: THREE.DoubleSide,
     }),
     glowCyan: createGlowTexture('rgba(186,230,253,1)', 'rgba(56,189,248,0.45)'),
     glowAmber: createGlowTexture('rgba(254,243,199,1)', 'rgba(245,158,11,0.45)'),
@@ -840,9 +855,9 @@ export function createStretchedDepotHull(mats, { variant = 'methalox', spinSettl
   g.add(fwdDome);
   outerMeshes.push(fwdDome);
 
-  // Open standardized 12-petal cryogenic Quick-Disconnect (QD) docking collar (nose tip at y = 13.45!)
-  const qdCollar = createDockingCollar(mats, 0.48, 'hero');
-  qdCollar.position.y = tankH + r * 0.72;
+  // Subtle forward pressure-cap & side-by-side flank mating quick-disconnect hardware
+  const qdCollar = createDockingCollar(mats, 0.28, 'mini');
+  qdCollar.position.y = tankH + r * 0.70;
   g.add(qdCollar);
 
   // Aft engine skirt + gold MLI thermal shield + 6 Raptor Vacuum engines ONLY (zero sea-level Raptors!)
@@ -1032,8 +1047,105 @@ export function createStretchedDepotHull(mats, { variant = 'methalox', spinSettl
   return g;
 }
 
+// SpaceX-style side-by-side (parallel) orbital mating clamp latches + cryogenic quick-disconnect jumper bridge
+// Spans cleanly from world point pA (depot centerline at axial x=0 ref) to pB (visiting ship centerline) along axis +X!
+function createSideMatingAssembly(mats, pA, pB, {
+  clampXs = [-3.0, 2.5],
+  qdX = -0.8,
+  glowColor = 0xf59e0b,
+  rA = 1.02,
+  rB = 0.84,
+} = {}) {
+  const g = new THREE.Group();
+  const delta = new THREE.Vector3().subVectors(pB, pA);
+  const fullDist = delta.length();
+  const dir = delta.clone().normalize();
+  const spanLen = Math.max(0.25, fullDist - rA - rB + 0.24);
+  const midOff = rA - 0.12 + spanLen * 0.5;
+  const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+
+  // Dual forward & aft structural alignment clamp struts with saddle pads & locking collars
+  clampXs.forEach((cx) => {
+    const cg = new THREE.Group();
+    const base = new THREE.Vector3(cx, pA.y, pA.z).addScaledVector(dir, midOff);
+    cg.position.copy(base);
+    cg.quaternion.copy(quat);
+
+    [-0.18, 0.18].forEach((ox) => {
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, spanLen, 10), mats.steelChrome);
+      strut.position.x = ox;
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, spanLen * 0.38, 10), mats.steelDark);
+      sleeve.position.x = ox;
+      cg.add(strut, sleeve);
+    });
+    const latchBar = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.34), mats.steelDark);
+    const padA = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.14, 0.56), mats.steelDark);
+    padA.position.y = -spanLen * 0.46;
+    const padB = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.14, 0.52), mats.steelDark);
+    padB.position.y = spanLen * 0.46;
+    cg.add(latchBar, padA, padB);
+    g.add(cg);
+  });
+
+  // Central side-mount cryogenic Quick-Disconnect (QD) feed plate + twin LOX / methane jumper hoses + glow pulse
+  const qg = new THREE.Group();
+  const qMid = new THREE.Vector3(qdX, pA.y, pA.z).addScaledVector(dir, midOff);
+  qg.position.copy(qMid);
+  qg.quaternion.copy(quat);
+
+  const plateA = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.14, 0.72), mats.steelDark);
+  plateA.position.y = -spanLen * 0.46;
+  const plateB = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.14, 0.68), mats.steelDark);
+  plateB.position.y = spanLen * 0.46;
+  const loxJumper = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, spanLen, 12), mats.loxBand);
+  loxJumper.position.set(-0.28, 0, 0.0);
+  const ch4Jumper = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, spanLen, 12), mats.ch4Band);
+  ch4Jumper.position.set(0.28, 0, 0.0);
+  const sealRing = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.22, 0.46), mats.steelChrome);
+  qg.add(plateA, plateB, loxJumper, ch4Jumper, sealRing);
+
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: glowColor,
+    transparent: true,
+    opacity: 0.88,
+    toneMapped: false,
+  });
+  const glowMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, spanLen * 0.92, 14), glowMat);
+  qg.add(glowMesh);
+  g.add(qg);
+
+  return { group: g, glowMat };
+}
+
+// Forward maintenance/berthing bulkhead cap (primary propellant mating uses SpaceX-style side-by-side flank clamps!)
+function attachSideQDPads(parent, mats, r, tankH, flankSign = 1) {
+  const zPos = flankSign * (r + 0.14);
+  [tankH * 0.24, tankH * 0.68].forEach((py) => {
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.68, 0.10), mats.steelDark);
+    pad.position.set(0, py, zPos);
+    const pinT = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 8), mats.steelChrome);
+    pinT.rotation.x = Math.PI / 2;
+    pinT.position.set(0, py + 0.18, zPos + flankSign * 0.06);
+    const pinB = pinT.clone();
+    pinB.position.y = py - 0.18;
+    parent.add(pad, pinT, pinB);
+  });
+  const qdBox = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.08, 0.11), mats.steelDark);
+  qdBox.position.set(0, tankH * 0.42, zPos);
+  const qdL = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 12), mats.loxBand);
+  qdL.rotation.x = Math.PI / 2;
+  qdL.position.set(0, tankH * 0.42 - 0.26, zPos + flankSign * 0.05);
+  const qdC = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 12), mats.ch4Band);
+  qdC.rotation.x = Math.PI / 2;
+  qdC.position.set(0, tankH * 0.42 + 0.26, zPos + flankSign * 0.05);
+  const seal = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.12, 0.04), mats.reserveBand);
+  seal.position.set(0, tankH * 0.42, zPos + flankSign * 0.04);
+  parent.add(qdBox, qdL, qdC, seal);
+}
+
 // Add articulated truss-framed solar wings, manifold thermal radiators & active zero-boil-off cryocooler deck to V4 LEO depot
-function attachZBOHardware(depot, mats, span = 5.4) {
+// radMode: 'both' (±Z symmetric) | 'v_neg_z' (dual V-angled radiators on -Z so the +Z flank stays clear for side-by-side docking!)
+function attachZBOHardware(depot, mats, span = 5.4, radMode = 'v_neg_z') {
   const deckY = 11.45;
   // Multi-sided gold-MLI active cryocooler equipment collar near forward dome
   const deck = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.22, 0.84, 12), mats.mliGold);
@@ -1088,27 +1200,33 @@ function attachZBOHardware(depot, mats, span = 5.4) {
     depot.add(gimbal, wg);
   });
 
-  // Two white finned deployable thermal radiators (+Z / -Z, low-drag edge-on profile) w/ coolant headers
-  const radGeo = new THREE.BoxGeometry(0.045, 5.2, 2.15);
-  [-1, 1].forEach((dir) => {
+  // Two white finned deployable thermal radiators (V-angled away from +Z side-by-side docking corridor when radMode === 'v_neg_z')
+  const radGeo = new THREE.BoxGeometry(0.045, 5.2, 2.05);
+  const radConfigs = radMode === 'both'
+    ? [{ ang: 0, dir: -1 }, { ang: 0, dir: 1 }]
+    : [{ ang: 0.48, dir: -1 }, { ang: -0.48, dir: -1 }];
+  radConfigs.forEach(({ ang, dir }) => {
+    const holder = new THREE.Group();
+    holder.rotation.y = ang;
     const radY = 7.6;
     const rad = new THREE.Mesh(radGeo, mats.radiator);
-    rad.position.set(0, radY, dir * 2.38);
+    rad.position.set(0, radY, dir * 2.28);
     // Top & bottom aluminum coolant manifold pipes
     [-2.62, 2.62].forEach((hy) => {
-      const hdr = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.25, 8), mats.steelChrome);
+      const hdr = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.15, 8), mats.steelChrome);
       hdr.rotation.x = Math.PI / 2;
-      hdr.position.set(0, radY + hy, dir * 2.38);
-      depot.add(hdr);
+      hdr.position.set(0, radY + hy, dir * 2.28);
+      holder.add(hdr);
     });
-    // Twin scissor deployment support booms
+    // Twin deployment support booms
     [-1.4, 1.4].forEach((ay) => {
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.25, 6), mats.truss);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.22, 6), mats.truss);
       arm.rotation.x = Math.PI / 2;
-      arm.position.set(0, radY + ay, dir * 1.22);
-      depot.add(arm);
+      arm.position.set(0, radY + ay, dir * 1.18);
+      holder.add(arm);
     });
-    depot.add(rad);
+    holder.add(rad);
+    depot.add(holder);
   });
 }
 
@@ -1311,88 +1429,71 @@ export function createMiniLEONode(mats) {
   return { group, depotA, depotB, ringHalo, hitMesh };
 }
 
-// Low-poly Paired Three-Axis-Stabilized V4 EML1 Depot miniature (non-rotating twin hulls + fixed axial hub + P4 catcher)
+// Low-poly Paired Parallel Side-by-Side V4 EML1 Depot miniature (non-rotating twin hulls + cross-truss + P4 catcher)
 export function createMiniEML1Node(mats) {
   const group = new THREE.Group();
   const hullFrame = new THREE.Group();
   group.add(hullFrame);
 
-  // Central octagonal truss bridge + gold-MLI cryogenic core pipe + fixed LOX/methane manifolds
-  const corePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.54, 10), mats.mliGold);
-  corePipe.rotation.z = Math.PI / 2;
-  const loxPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.52, 6), mats.loxBand);
-  loxPipe.rotation.z = Math.PI / 2;
-  loxPipe.position.set(0, 0.068, 0.04);
-  const ch4Pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.52, 6), mats.ch4Band);
-  ch4Pipe.rotation.z = Math.PI / 2;
-  ch4Pipe.position.set(0, -0.068, 0.04);
-  hullFrame.add(corePipe, loxPipe, ch4Pipe);
-
-  const trussR = 0.135;
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.54, 5), mats.truss);
-    bar.rotation.z = Math.PI / 2;
-    bar.position.set(0, Math.cos(a) * trussR, Math.sin(a) * trussR);
-    hullFrame.add(bar);
-  }
-  [-0.24, 0, 0.24].forEach((rx) => {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(trussR, 0.012, 6, 14), mats.steelDark);
-    ring.rotation.y = Math.PI / 2;
-    ring.position.x = rx;
-    hullFrame.add(ring);
-  });
-
-  // Paired opposite stretched V4 depots: noses joined rigidly at the central truss (no rotary seals)
-  const armScale = 0.66;
-  const armOffset = 0.80;
-  const mod1 = createMiniV4DepotHull(mats, { variant: 'methalox', withZBO: false, hullScale: armScale });
-  mod1.rotation.z = Math.PI / 2; // nose (-X) inward, aft (+X) outward
-  mod1.position.x = armOffset;
-  const mod2 = createMiniV4DepotHull(mats, { variant: 'methalox', withZBO: false, hullScale: armScale });
-  mod2.rotation.z = -Math.PI / 2; // nose (+X) inward, aft (-X) outward
-  mod2.position.x = -armOffset;
+  // Two parallel side-by-side stretched V4 depot hulls (noses both pointing +X, matching SpaceX side-mating!)
+  const hullScale = 0.80;
+  const mod1 = createMiniV4DepotHull(mats, { variant: 'methalox', withZBO: false, hullScale });
+  mod1.rotation.z = -Math.PI / 2;
+  mod1.position.set(0, 0.14, -0.18);
+  const mod2 = createMiniV4DepotHull(mats, { variant: 'methalox', withZBO: false, hullScale });
+  mod2.rotation.z = -Math.PI / 2;
+  mod2.position.set(0, -0.14, 0.18);
   hullFrame.add(mod1, mod2);
 
-  // Flanking compact radiator (+Y) & solar (-Y) paddles held in fixed Sun-oriented attitude
-  [-0.36, 0.36].forEach((xp) => {
-    const rad = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.32, 0.012), mats.radiator);
-    rad.position.set(xp, 0.28, 0);
-    const sol = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 0.012), mats.solar);
-    sol.position.set(xp, -0.29, 0);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.86, 5), mats.steelChrome);
-    mast.position.set(xp, -0.005, 0);
+  // Twin rigid transverse cross-truss bridges + fixed LOX/methane cross-feed manifolds between parallel barrels
+  const spanVec = new THREE.Vector3().subVectors(mod2.position, mod1.position);
+  const spanLen = spanVec.length();
+  const spanQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), spanVec.clone().normalize());
+  [-0.28, 0.28].forEach((bx) => {
+    const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, spanLen, 8), mats.truss);
+    bridge.position.set(bx, 0, 0);
+    bridge.quaternion.copy(spanQuat);
+    hullFrame.add(bridge);
+  });
+  const loxPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, spanLen, 6), mats.loxBand);
+  loxPipe.position.set(-0.08, 0, 0);
+  loxPipe.quaternion.copy(spanQuat);
+  const ch4Pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, spanLen, 6), mats.ch4Band);
+  ch4Pipe.position.set(0.08, 0, 0);
+  ch4Pipe.quaternion.copy(spanQuat);
+  hullFrame.add(loxPipe, ch4Pipe);
+
+  // Compact radiator (+Y) & solar (-Y) paddles flanking rear module
+  [-0.30, 0.30].forEach((xp) => {
+    const rad = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 0.012), mats.radiator);
+    rad.position.set(xp, 0.42, -0.18);
+    const sol = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.36, 0.012), mats.solar);
+    sol.position.set(xp, -0.42, -0.18);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.96, 5), mats.steelChrome);
+    mast.position.set(xp, 0, -0.18);
     hullFrame.add(rad, sol, mast);
   });
 
-  // Lightweight octagonal silver/gold multilayer sunshade umbrella behind hub (-Z)
-  const shadeF = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.012, 8), mats.mliSilver);
+  // Lightweight octagonal silver/gold multilayer sunshade screen behind pair (-Z)
+  const shadeF = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.012, 8), mats.mliSilver);
   shadeF.rotation.x = Math.PI / 2;
-  shadeF.position.z = -0.36;
-  const shadeB = new THREE.Mesh(new THREE.CylinderGeometry(0.425, 0.425, 0.008, 8), mats.mliGold);
+  shadeF.position.z = -0.52;
+  const shadeB = new THREE.Mesh(new THREE.CylinderGeometry(0.465, 0.465, 0.008, 8), mats.mliGold);
   shadeB.rotation.x = Math.PI / 2;
-  shadeB.position.z = -0.372;
-  const shadeBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 6), mats.truss);
+  shadeB.position.z = -0.532;
+  const shadeBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.34, 6), mats.truss);
   shadeBoom.rotation.x = Math.PI / 2;
-  shadeBoom.position.z = -0.22;
+  shadeBoom.position.set(0, 0.08, -0.35);
   hullFrame.add(shadeF, shadeB, shadeBoom);
 
-  // Isolated Multi-Mission Crew Return Reserve tank cradled above hub (emerald stripe!)
-  const resTank = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.17, 6, 12), mats.whitePaint);
+  // Isolated Multi-Mission Crew Return Reserve tank cradled atop the rear module (emerald stripe!)
+  const resTank = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.22, 6, 12), mats.whitePaint);
   resTank.rotation.z = Math.PI / 2;
-  resTank.position.y = 0.27;
-  const resStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.076, 0.055, 12), mats.reserveBand);
+  resTank.position.set(0, 0.38, -0.02);
+  const resStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.076, 0.06, 12), mats.reserveBand);
   resStripe.rotation.z = Math.PI / 2;
-  resStripe.position.y = 0.27;
+  resStripe.position.set(0, 0.38, -0.02);
   hullFrame.add(resTank, resStripe);
-
-  // Fixed central axial docking hub & quick-disconnect collar (+Z)
-  const hubBody = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.22, 14), mats.steelDark);
-  hubBody.rotation.x = Math.PI / 2;
-  hubBody.position.z = 0.12;
-  const hubSeal = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.022, 6, 16), mats.reserveBand);
-  hubSeal.position.z = 0.24;
-  group.add(hubBody, hubSeal);
 
   // Phase 4 ONLY: Miniature Electromagnetic Mass-Driver LOX Catcher coil frame aimed toward Lunar South Pole
   const catcherGroup = new THREE.Group();
@@ -1502,52 +1603,56 @@ export function createHeroLEOStage(tex, mats, sunDir) {
   atmoOuter.position.copy(earth.position);
   stage.add(atmoInner, atmoOuter);
 
-  // Depot A — V4 Stretched Standard 3.55:1 Methalox (~3,000 t normal boiling point, ~70 m × 9 m)
+  // Depot A — V4 Stretched Standard 3.55:1 Methalox (~3,000 t normal boiling point, ~70 m × 9 m, elevated rear lane)
   const depotA = createStretchedDepotHull(mats, { variant: 'methalox', loxFill: 0.84, ch4Fill: 0.8 });
-  attachZBOHardware(depotA, mats, 5.2);
+  attachZBOHardware(depotA, mats, 4.9, 'v_neg_z');
+  attachSideQDPads(depotA, mats, 0.95, 12.2, 1);
   depotA.rotation.z = -Math.PI / 2; // nose flying along +X velocity vector (low drag!)
-  depotA.position.set(-7.2, 1.9, 4.2);
+  depotA.position.set(-5.8, 3.0, -5.0);
   stage.add(depotA);
 
-  // Depot B — V4 Stretched Methane-Rich Staging (~3,000 t normal boiling point, ~70 m × 9 m)
+  // Depot B — V4 Stretched Methane-Rich Staging (~3,000 t normal boiling point, ~70 m × 9 m, unobstructed foreground lane)
   const depotB = createStretchedDepotHull(mats, { variant: 'lch4', loxFill: 0.72, ch4Fill: 0.9 });
-  attachZBOHardware(depotB, mats, 5.2);
+  attachZBOHardware(depotB, mats, 4.9, 'v_neg_z');
+  attachSideQDPads(depotB, mats, 0.95, 12.2, 1);
   depotB.rotation.z = -Math.PI / 2;
-  depotB.position.set(-7.6, 0.1, -5.0);
+  depotB.position.set(-6.0, 0.4, 3.2);
   stage.add(depotB);
 
-  // Phase 1 ONLY: Visiting V4 Earth Methalox Tanker docked nose-to-nose at Depot A (roll around local +Y keeps nose on exact -X axis!)
-  const tankerA = createStarshipVehicle(mats, { role: 'tanker', scale: 0.90 });
+  // Phase 1 ONLY: Visiting V4 Earth Methalox Tanker mated PARALLEL SIDE-BY-SIDE on Depot A's +Z flank
+  // Both noses point +X so gentle linear axial settling pools propellant aft in both tanks simultaneously!
+  const tankerA = createStarshipVehicle(mats, { role: 'tanker', scale: 0.92 });
   tankerA.rotation.order = 'ZYX';
-  tankerA.rotation.z = Math.PI / 2;  // tips local +Y nose straight along -X toward Depot A collar
-  tankerA.rotation.y = -1.15;        // rolls around ship's own axis: sunlit 304L steel upper half + hex TPS lower-front half!
-  tankerA.position.set(18.85, 1.9, 4.2);
+  tankerA.rotation.z = -Math.PI / 2; // local +Y nose points straight along +X (parallel to Depot A!)
+  tankerA.rotation.y = 0.52;         // leeward (-Z) QD side clamps to Depot A; shows both gleaming steel & hex ceramic tiles
+  tankerA.position.set(-5.5, 1.9, -2.15);
   stage.add(tankerA);
 
-  const xferGlowA = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.24, 0.24, 0.95, 14),
-    new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.92, toneMapped: false })
-  );
-  xferGlowA.rotation.z = Math.PI / 2;
-  xferGlowA.position.set(6.25, 1.9, 4.2);
-  stage.add(xferGlowA);
+  const mateA = createSideMatingAssembly(mats, depotA.position, tankerA.position, {
+    clampXs: [-2.8, 2.6],
+    qdX: -0.6,
+    glowColor: 0xa855f7,
+    rA: 1.06,
+    rB: 0.83,
+  });
+  stage.add(mateA.group);
 
-  // Phases 2–4: Visiting V4 Earth Tanker docked nose-to-nose at Depot B mid-transfer (amber methane transfer!)
-  const tanker = createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.88 });
+  // Phases 2–4: Visiting V4 Earth Methane Tanker mated PARALLEL SIDE-BY-SIDE on foreground Depot B's +Z flank!
+  const tanker = createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.90 });
   tanker.rotation.order = 'ZYX';
-  tanker.rotation.z = Math.PI / 2;   // tips local +Y nose straight along -X toward Depot B collar
-  tanker.rotation.y = -1.15;         // shows gleaming two-tone steel + hex ceramic tiles cleanly!
-  tanker.position.set(18.92, 0.1, -5.0);
+  tanker.rotation.z = -Math.PI / 2;  // local +Y nose points along +X (parallel side-by-side with Depot B!)
+  tanker.rotation.y = 0.52;          // showcases sunlit stainless upper ridge + hex ceramic heat-shield tiles
+  tanker.position.set(-5.7, -0.85, 6.05);
   stage.add(tanker);
 
-  // Transfer glowing umbilical ring pulse between Depot B & Tanker
-  const xferGlow = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.24, 0.24, 0.95, 14),
-    new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.88, toneMapped: false })
-  );
-  xferGlow.rotation.z = Math.PI / 2;
-  xferGlow.position.set(5.90, 0.1, -5.0);
-  stage.add(xferGlow);
+  const mateB = createSideMatingAssembly(mats, depotB.position, tanker.position, {
+    clampXs: [-3.0, 2.5],
+    qdX: -0.8,
+    glowColor: 0xf59e0b,
+    rA: 1.06,
+    rB: 0.81,
+  });
+  stage.add(mateB.group);
 
   // Subtle orbital velocity track lines (Track B hidden in Phase 1 before Depot B launches!)
   const trackMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.24 });
@@ -1561,25 +1666,25 @@ export function createHeroLEOStage(tex, mats, sunDir) {
     stage.add(line);
     return line;
   };
-  buildTrack(4.2, 1.9);
-  const trackB = buildTrack(-5.0, 0.1);
+  buildTrack(-5.0, 3.0);
+  const trackB = buildTrack(3.2, 0.4);
 
-  // Phase-aware labels anchored in world coords
+  // Phase-aware labels anchored cleanly to each hull with zero occlusion
   const labels = [
-    { pos: new THREE.Vector3(-1.0, 4.1, 4.2), text: 'V4 LEO Depot A · Methalox (~3,000 t)', sub: 'Phase 1 · 70 m × 9 m · 6 Raptor Vacuum', color: '#38bdf8', phaseMax: 1 },
-    { pos: new THREE.Vector3(-1.0, 4.1, 4.2), text: 'V4 Depot A · Methalox (~3,000 t)', sub: '3.55:1 · Direct South Pole & Mars', color: '#38bdf8', phaseMin: 2, phaseMax: 2 },
-    { pos: new THREE.Vector3(-1.0, 4.1, 4.2), text: 'V4 Depot A · Methalox (~3,000 t)', sub: '3.55:1 · EML1 cargo & Mars', color: '#38bdf8', phaseMin: 3 },
-    { pos: new THREE.Vector3(12.6, 3.8, 4.2), text: 'V4 Earth Tanker (Docked)', sub: '9 engines (6 Vacuum + 3 sea-level) · ~200 t lift', color: '#c084fc', phaseMax: 1 },
-    { pos: new THREE.Vector3(-1.4, 2.3, -5.0), text: 'V4 Depot B · Methane-Heavy (~3,000 t)', sub: 'Stages direct South Pole methane', color: '#f59e0b', phaseMin: 2, phaseMax: 2 },
-    { pos: new THREE.Vector3(-1.4, 2.3, -5.0), text: 'V4 Depot B · Methane-Heavy (~3,000 t)', sub: 'Stages bulk methane for EML1', color: '#f59e0b', phaseMin: 3 },
-    { pos: new THREE.Vector3(12.4, 2.1, -5.0), text: 'V4 Methane Tanker (Docked)', sub: 'Stretched 9-engine hull · Transfer active', color: '#e2e8f0', phaseMin: 2 },
-    { pos: new THREE.Vector3(-0.3, -0.3, 4.2), text: 'Double Common Bulkhead', sub: 'Vacuum-jacketed · 90.2 K / 111 K · No freeze', color: '#e0f2fe', cutawayOnly: true },
+    { pos: new THREE.Vector3(-0.6, 5.5, -5.0), text: 'V4 LEO Depot A · Methalox (~3,000 t)', sub: 'Phase 1 · 70 m × 9 m · 6 Raptor Vacuum', color: '#38bdf8', phaseMax: 1 },
+    { pos: new THREE.Vector3(-0.6, 5.5, -5.0), text: 'V4 Depot A · Methalox (~3,000 t)', sub: '3.55:1 · Direct South Pole & Mars', color: '#38bdf8', phaseMin: 2, phaseMax: 2 },
+    { pos: new THREE.Vector3(-0.6, 5.5, -5.0), text: 'V4 Depot A · Methalox (~3,000 t)', sub: '3.55:1 · EML1 cargo & Mars', color: '#38bdf8', phaseMin: 3 },
+    { pos: new THREE.Vector3(1.6, -0.3, -1.6), text: 'V4 Earth Tanker (Side-Mated)', sub: 'Parallel refueling · ~200 t lift · 9 engines', color: '#c084fc', phaseMax: 1 },
+    { pos: new THREE.Vector3(-2.6, 2.5, 3.0), text: 'V4 Depot B · Methane-Heavy (~3,000 t)', sub: 'Stages direct South Pole methane', color: '#f59e0b', phaseMin: 2, phaseMax: 2 },
+    { pos: new THREE.Vector3(-2.6, 2.5, 3.0), text: 'V4 Depot B · Methane-Heavy (~3,000 t)', sub: 'Stages bulk methane for EML1', color: '#f59e0b', phaseMin: 3 },
+    { pos: new THREE.Vector3(1.8, -2.7, 6.5), text: 'V4 Methane Tanker (Side-Mated)', sub: 'Parallel side-by-side transfer active', color: '#e2e8f0', phaseMin: 2 },
+    { pos: new THREE.Vector3(-0.2, 0.4, -5.0), text: 'Double Common Bulkhead', sub: 'Vacuum-jacketed · 90.2 K / 111 K · No freeze', color: '#e0f2fe', cutawayOnly: true },
   ];
 
   stage.userData = {
     earth,
     clouds,
-    xferGlow,
+    xferGlow: mateB.group,
     depotA,
     depotB,
     labels,
@@ -1590,18 +1695,18 @@ export function createHeroLEOStage(tex, mats, sunDir) {
     setPhase: (phase) => {
       const isP1 = phase === 1;
       tankerA.visible = isP1;
-      xferGlowA.visible = isP1;
+      mateA.group.visible = isP1;
       depotB.visible = phase >= 2;
       trackB.visible = phase >= 2;
       tanker.visible = phase >= 2;
-      xferGlow.visible = phase >= 2;
+      mateB.group.visible = phase >= 2;
     },
     update: (dt, t) => {
       earth.rotation.x += dt * 0.008;
       clouds.rotation.x += dt * 0.0105;
       const pulse = 0.45 + 0.45 * Math.sin(t * 5.0);
-      xferGlow.material.opacity = pulse;
-      xferGlowA.material.opacity = pulse;
+      mateB.glowMat.opacity = pulse;
+      mateA.glowMat.opacity = pulse;
     },
   };
   return stage;
@@ -1650,91 +1755,118 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
   bgMoon.rotation.y = -1.55;
   stage.add(bgMoon);
 
-  // Stationary Three-Axis-Stabilized Paired Depot Assembly (non-rotating, fixed cryogenic manifolds — no rotary seals!)
+  // Stationary Three-Axis-Stabilized Paired Parallel Side-by-Side Depot Assembly (SpaceX side-mating, zero rotary seals!)
+  // All three ~70 m hulls align along +X (noses right, aft 6-Raptor-Vacuum clusters left) so axial settling works uniformly.
   const stationFrame = new THREE.Group();
   stage.add(stationFrame);
 
-  // Open octagonal spaceframe lattice truss + fixed central cryogenic transfer tunnel
-  const corePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 4.9, 18), mats.mliGold);
-  corePipe.rotation.z = Math.PI / 2;
-  stationFrame.add(corePipe);
-  const loxBridge = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 4.8, 10), mats.loxBand);
-  loxBridge.rotation.z = Math.PI / 2;
-  loxBridge.position.set(0, 0.62, 0.35);
-  const ch4Bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 4.8, 10), mats.ch4Band);
-  ch4Bridge.rotation.z = Math.PI / 2;
-  ch4Bridge.position.set(0, -0.62, 0.35);
-  stationFrame.add(loxBridge, ch4Bridge);
-
-  const trussR = 1.28;
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    const longeron = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 4.9, 6), mats.truss);
-    longeron.rotation.z = Math.PI / 2;
-    longeron.position.set(0, Math.cos(a) * trussR, Math.sin(a) * trussR);
-    stationFrame.add(longeron);
-  }
-  for (let i = -2; i <= 2; i++) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(trussR, 0.058, 8, 24), mats.steelDark);
-    ring.rotation.y = Math.PI / 2;
-    ring.position.x = i * 1.18;
-    stationFrame.add(ring);
-  }
-
-  // Module 1 (+X arm, ~70 m V4 stretched depot, nose at x=+2.4, aft 6-RVac ring outward at +X)
+  // Module 1 (rear-upper ~70 m V4 stretched depot, ~3,000 t methalox)
   const mod1 = createStretchedDepotHull(mats, { variant: 'methalox', spinSettled: false, loxFill: 0.85, ch4Fill: 0.78 });
-  mod1.rotation.z = Math.PI / 2; // nose (-X) toward hub, aft (+X) outward
-  mod1.position.set(15.85, 0, 0);
+  mod1.rotation.z = -Math.PI / 2;
+  mod1.position.set(-6.2, 2.1, -2.3);
   stationFrame.add(mod1);
 
-  // Module 2 (-X arm, ~70 m V4 stretched depot, nose at x=-2.4, aft 6-RVac ring outward at -X)
+  // Module 2 (center ~70 m V4 stretched depot, ~3,000 t methalox)
   const mod2 = createStretchedDepotHull(mats, { variant: 'methalox', spinSettled: false, loxFill: 0.8, ch4Fill: 0.86 });
-  mod2.rotation.z = -Math.PI / 2; // nose (+X) toward hub, aft (-X) outward
-  mod2.position.set(-15.85, 0, 0);
+  attachSideQDPads(mod2, mats, 0.95, 12.2, 1);
+  mod2.rotation.z = -Math.PI / 2;
+  mod2.position.set(-6.2, 0.0, 1.35);
   stationFrame.add(mod2);
 
-  // Compact radiators & small solar paddles held in optimal Sun-oriented attitude (benign <0.1% planetary sky view!)
-  [-3.8, 3.8].forEach((xPos) => {
-    const rad = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.5, 0.05), mats.radiator);
-    rad.position.set(xPos, 2.75, 0);
-    const sol = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.8, 0.05), mats.solar);
-    sol.position.set(xPos, -2.9, 0);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 9.2, 6), mats.steelChrome);
-    mast.position.set(xPos, -0.05, 0);
-    stationFrame.add(rad, sol, mast);
+  // Twin rigid open spaceframe cross-truss bridges + fixed gold-MLI LOX/methane cross-feed manifolds linking Module 1 & Module 2
+  const pairDelta = new THREE.Vector3().subVectors(mod2.position, mod1.position);
+  const pairDist = pairDelta.length();
+  const pairDir = pairDelta.clone().normalize();
+  const bridgeLen = pairDist - 1.95;
+  const bridgeMidY = (mod1.position.y + mod2.position.y) * 0.5;
+  const bridgeMidZ = (mod1.position.z + mod2.position.z) * 0.5;
+  const bridgeQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), pairDir);
+
+  [-3.2, 2.7].forEach((bx) => {
+    const bg = new THREE.Group();
+    bg.position.set(bx, bridgeMidY, bridgeMidZ);
+    bg.quaternion.copy(bridgeQuat);
+    const trussR = 0.56;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, bridgeLen, 6), mats.truss);
+      bar.position.set(Math.cos(a) * trussR, 0, Math.sin(a) * trussR);
+      bg.add(bar);
+    }
+    [-bridgeLen * 0.42, 0, bridgeLen * 0.42].forEach((ry) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(trussR, 0.045, 6, 18), mats.steelDark);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = ry;
+      bg.add(ring);
+    });
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, bridgeLen, 12), mats.mliGold);
+    bg.add(core);
+    stationFrame.add(bg);
   });
 
-  // Lightweight ribbed multilayer sunshade umbrella behind hub (silver/gold MLI octagonal screen)
+  // Central fixed cryogenic cross-feed jumper pipes (no rotary fluid union!)
+  const feedGrp = new THREE.Group();
+  feedGrp.position.set(-0.3, bridgeMidY, bridgeMidZ);
+  feedGrp.quaternion.copy(bridgeQuat);
+  const loxBridge = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, bridgeLen + 0.25, 12), mats.loxBand);
+  loxBridge.position.x = -0.34;
+  const ch4Bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, bridgeLen + 0.25, 12), mats.ch4Band);
+  ch4Bridge.position.x = 0.34;
+  const corePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, bridgeLen + 0.25, 14), mats.mliGold);
+  const flange = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.22, 0.48), mats.steelDark);
+  feedGrp.add(loxBridge, ch4Bridge, corePipe, flange);
+  stationFrame.add(feedGrp);
+
+  // Compact radiators & small solar paddles mounted along rear Module 1 (outer side clear of +Z docking flank!)
+  [-3.2, 2.7].forEach((xPos) => {
+    const rad = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.6, 0.05), mats.radiator);
+    rad.position.set(xPos, mod1.position.y + 3.05, mod1.position.z - 0.55);
+    const sol = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.8, 0.05), mats.solar);
+    sol.position.set(xPos, mod1.position.y - 3.15, mod1.position.z - 0.85);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 9.8, 6), mats.steelChrome);
+    mast.position.set(xPos, mod1.position.y - 0.05, mod1.position.z - 0.70);
+    const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.9, 6), mats.truss);
+    stub.rotation.x = Math.PI / 2;
+    stub.position.set(xPos, mod1.position.y, mod1.position.z - 0.40);
+    stationFrame.add(rad, sol, mast, stub);
+  });
+
+  // Lightweight ribbed multilayer sunshade umbrella behind paired depots (-Z, silver/gold MLI octagonal screen)
   const shadeGroup = new THREE.Group();
-  const shadeDisc = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.4, 0.04, 8), mats.mliSilver);
+  const shadePos = new THREE.Vector3(-0.2, 1.35, -6.5);
+  const shadeDisc = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.8, 0.04, 8), mats.mliSilver);
   shadeDisc.rotation.x = Math.PI / 2;
-  shadeDisc.position.set(0, 0, -3.7);
-  const shadeBack = new THREE.Mesh(new THREE.CylinderGeometry(4.42, 4.42, 0.02, 8), mats.mliGold);
+  shadeDisc.position.copy(shadePos);
+  const shadeBack = new THREE.Mesh(new THREE.CylinderGeometry(4.83, 4.83, 0.02, 8), mats.mliGold);
   shadeBack.rotation.x = Math.PI / 2;
-  shadeBack.position.set(0, 0, -3.75);
-  const shadeBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.9, 8), mats.truss);
-  shadeBoom.rotation.x = Math.PI / 2;
-  shadeBoom.position.set(0, 0, -2.25);
+  shadeBack.position.set(shadePos.x, shadePos.y, shadePos.z - 0.05);
+  [-2.0, 2.0].forEach((bx) => {
+    const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 4.1, 8), mats.truss);
+    boom.rotation.x = Math.PI / 2;
+    boom.position.set(bx, 1.85, -4.4);
+    shadeGroup.add(boom);
+  });
   for (let rIdx = 0; rIdx < 8; rIdx++) {
     const ra = (rIdx / 8) * Math.PI * 2 + Math.PI / 8;
-    const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 4.35, 6), mats.steelChrome);
-    rib.position.set(Math.cos(ra) * 2.15, Math.sin(ra) * 2.15, -3.66);
+    const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 4.72, 6), mats.steelChrome);
+    rib.position.set(shadePos.x + Math.cos(ra) * 2.34, shadePos.y + Math.sin(ra) * 2.34, shadePos.z + 0.04);
     rib.rotation.z = ra - Math.PI / 2;
     shadeGroup.add(rib);
   }
-  shadeGroup.add(shadeDisc, shadeBack, shadeBoom);
+  shadeGroup.add(shadeDisc, shadeBack);
   stationFrame.add(shadeGroup);
 
-  // Physically Isolated Multi-Mission Crew Return Reserve Tank (emerald-striped independent cradle!)
+  // Physically Isolated Multi-Mission Crew Return Reserve Tank (emerald-striped independent cradle atop cross-truss!)
   const resGroup = new THREE.Group();
-  resGroup.position.set(0, 2.85, 0);
-  const resTank = new THREE.Mesh(new THREE.CapsuleGeometry(0.76, 1.85, 12, 24), mats.whitePaint);
+  resGroup.position.set(-0.2, 4.35, -0.5);
+  const resTank = new THREE.Mesh(new THREE.CapsuleGeometry(0.76, 2.25, 12, 24), mats.whitePaint);
   resTank.rotation.z = Math.PI / 2;
-  const resStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.42, 24), mats.reserveBand);
+  const resStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.46, 24), mats.reserveBand);
   resStripe.rotation.z = Math.PI / 2;
-  [-0.65, 0.65].forEach((sx) => {
-    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.55, 8), mats.steelDark);
-    strut.position.set(sx, -1.0, 0);
+  [-0.82, 0.82].forEach((sx) => {
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 2.9, 8), mats.steelDark);
+    strut.position.set(sx, -1.75, -0.45);
+    strut.rotation.x = 0.25;
     const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.79, 0.03, 6, 20), mats.steelChrome);
     hoop.rotation.y = Math.PI / 2;
     hoop.position.x = sx;
@@ -1743,41 +1875,41 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
   resGroup.add(resTank, resStripe);
   stationFrame.add(resGroup);
 
-  // Fixed Central Docking Hub (solid cryogenic manifold + standardized 12-petal quick-disconnect port)
-  const hub = new THREE.Group();
-  const axialPort = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.96, 1.6, 24), mats.steelDark);
-  axialPort.rotation.x = Math.PI / 2;
-  axialPort.position.z = 1.65;
-  const axialCollar = createDockingCollar(mats, 0.72, 'hero');
-  axialCollar.rotation.x = Math.PI / 2;
-  axialCollar.position.z = 2.32;
-  hub.add(axialPort, axialCollar);
-  stage.add(hub);
-
-  // Visiting V4 Tile-Less Lunar-Only Shuttle approaching axial quick-disconnect port (+Z)
-  const shuttle = createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.78, legsDeployed: false });
-  shuttle.rotation.x = -Math.PI / 2; // nose pointed -Z toward open axial docking port
-  shuttle.position.set(0, 0, 16.8);
+  // Visiting V4 Tile-Less Lunar-Only Shuttle mated PARALLEL SIDE-BY-SIDE on Module 2's +Z docking flank!
+  const shuttle = createStarshipVehicle(mats, { role: 'lunar_shuttle', scale: 0.90, legsDeployed: false });
+  shuttle.rotation.order = 'ZYX';
+  shuttle.rotation.z = -Math.PI / 2; // nose pointed +X, aligned side-by-side with both EML1 depot modules!
+  shuttle.rotation.y = 0.42;         // tilts HLS white fairing, solar belt & observation strip toward camera
+  shuttle.position.set(-5.9, -1.35, 4.05);
   stage.add(shuttle);
+
+  const shuttleMate = createSideMatingAssembly(mats, mod2.position, shuttle.position, {
+    clampXs: [-3.1, 2.5],
+    qdX: -0.7,
+    glowColor: 0x38bdf8,
+    rA: 1.06,
+    rB: 0.81,
+  });
+  stage.add(shuttleMate.group);
 
   // Far-Term Phase 4: Electromagnetic Mass-Driver LOX Catcher Frame + incoming canisters!
   const catcherGroup = new THREE.Group();
-  catcherGroup.position.set(24.5, 5.2, -10.5);
+  catcherGroup.position.set(14.8, 4.8, -6.8);
   catcherGroup.lookAt(bgMoon.position);
   for (let i = 0; i < 6; i++) {
-    const rad = 2.9 - i * 0.28;
+    const rad = 2.6 - i * 0.25;
     const coil = new THREE.Mesh(
-      new THREE.TorusGeometry(rad, 0.11, 10, 28),
+      new THREE.TorusGeometry(rad, 0.10, 10, 28),
       i % 2 === 0 ? mats.truss : mats.loxBand
     );
-    coil.position.z = -i * 1.25;
+    coil.position.z = -i * 1.15;
     catcherGroup.add(coil);
   }
   for (let s = 0; s < 4; s++) {
     const a = (s / 4) * Math.PI * 2;
-    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 6.8, 6), mats.truss);
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 6.2, 6), mats.truss);
     rail.rotation.x = Math.PI / 2;
-    rail.position.set(Math.cos(a) * 2.1, Math.sin(a) * 2.1, -3.2);
+    rail.position.set(Math.cos(a) * 1.9, Math.sin(a) * 1.9, -2.9);
     catcherGroup.add(rail);
   }
   stage.add(catcherGroup);
@@ -1795,11 +1927,12 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
   }
 
   const labels = [
-    { pos: new THREE.Vector3(9.8, 2.5, 0), text: 'Paired V4 Depot Modules (~6,000 t)', sub: '2× 70 m · Three-axis stabilized (non-rotating)', color: '#38bdf8' },
-    { pos: new THREE.Vector3(0, 4.7, 0), text: 'Isolated Crew Return Reserve', sub: 'Independent multi-mission tank', color: '#10b981' },
-    { pos: new THREE.Vector3(0, 2.2, 12.2), text: 'V4 Lunar-Only Shuttle', sub: '6 Vacuum engines · Exports LOX & returns methane', color: '#e2e8f0', phaseMin: 3, phaseMax: 3 },
-    { pos: new THREE.Vector3(0, 2.2, 12.2), text: 'V4 Lunar-Only Shuttle', sub: '6 Vacuum engines · Cargo & methane transport', color: '#e2e8f0', phaseMin: 4 },
-    { pos: new THREE.Vector3(24.5, 8.6, -10.5), text: 'Mass-Driver LOX Catcher', sub: 'Phase 4 · ~4.5× EML1 leverage', color: '#7dd3fc', phaseMin: 4 },
+    { pos: new THREE.Vector3(1.2, 3.3, 1.35), text: 'Paired V4 Depot Modules (~6,000 t)', sub: '2× 70 m · Side-by-side · Non-rotating', color: '#38bdf8' },
+    { pos: new THREE.Vector3(-0.2, 6.2, -0.5), text: 'Isolated Crew Return Reserve', sub: 'Independent multi-mission tank', color: '#10b981' },
+    { pos: new THREE.Vector3(2.8, -3.1, 4.4), text: 'V4 Lunar-Only Shuttle (Side-Mated)', sub: '6 Vacuum engines · Parallel LOX & methane transfer', color: '#e2e8f0', phaseMin: 3, phaseMax: 3 },
+    { pos: new THREE.Vector3(2.8, -3.1, 4.4), text: 'V4 Lunar-Only Shuttle (Side-Mated)', sub: '6 Vacuum engines · Cargo & methane refueling', color: '#e2e8f0', phaseMin: 4 },
+    { pos: new THREE.Vector3(14.8, 8.1, -6.8), text: 'Mass-Driver LOX Catcher', sub: 'Phase 4 · ~4.5× EML1 leverage', color: '#7dd3fc', phaseMin: 4 },
+    { pos: new THREE.Vector3(2.6, 0.4, 1.35), text: 'Double Common Bulkhead', sub: 'Vacuum-jacketed · 90.2 K / 111 K · No freeze', color: '#e0f2fe', cutawayOnly: true },
   ];
 
   stage.userData = {
@@ -1814,8 +1947,8 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
       canisters.forEach((c) => (c.visible = p4));
     },
     update: (dt, t) => {
-      // Three-axis stabilized (non-rotating) paired depot; gentle shuttle station-keeping pulse on axial approach
-      shuttle.position.z = 16.5 + Math.sin(t * 0.8) * 0.5;
+      // Three-axis stabilized (non-rotating) parallel side-by-side depot; animate active cryogenic transfer glow
+      shuttleMate.glowMat.opacity = 0.45 + 0.45 * Math.sin(t * 4.8);
       // Incoming mass-driver LOX canisters from Moon -> catcher
       if (catcherGroup.visible) {
         canisters.forEach((can) => {
@@ -1828,6 +1961,273 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
     },
   };
   return stage;
+}
+
+// Phase 3–4 Buried Horizontal Lunar Starship V4–Derived Habitat (~70 m × 9 m at exact 0.88 diorama scale!)
+// Entire internal volume (aft LOX bay + mid methane bay + forward payload ogive) converted into 2-deck pressurized space.
+function createBuriedStarshipHabitat(mats, moundMatOpaque, moundMatGhost) {
+  const g = new THREE.Group();
+  const s = 0.88; // matches standing V4 shuttles on Pad 1 & Pad 2 (14.0 * 0.88 = 12.32 units = 70 m!)
+  const inner = new THREE.Group();
+  inner.scale.setScalar(s);
+  g.add(inner);
+
+  const r = 0.90;
+  const cy = 1.06;
+  const aftX = -7.0;
+  const noseStartX = 3.6;
+  const noseH = 3.4;
+
+  // Heavy sintered-regolith saddle cradles supporting horizontal V4 fuselage
+  [-5.4, -2.1, 1.2, 4.1].forEach((cx) => {
+    const cradle = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, r * 1.95), mats.steelDark);
+    cradle.position.set(cx, 0.28, 0);
+    cradle.receiveShadow = true;
+    inner.add(cradle);
+  });
+
+  // Outer horizontal Lunar Starship V4 fuselage (switches to translucent glass in Cutaway 'C'!)
+  const aftBarrelLen = 7.15; // former LOX + CH4 stainless steel barrel (x: -7.0 .. +0.15)
+  const aftBarrel = new THREE.Mesh(new THREE.CylinderGeometry(r, r, aftBarrelLen, 36), mats.steel);
+  aftBarrel.rotation.z = -Math.PI / 2;
+  aftBarrel.position.set(aftX + aftBarrelLen * 0.5, cy, 0);
+  aftBarrel.castShadow = true;
+
+  const fwdBarrelLen = 3.45; // thermal-white HLS upper barrel (x: +0.15 .. +3.60)
+  const fwdBarrel = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.004, r * 1.004, fwdBarrelLen, 36), mats.hlsWhite);
+  fwdBarrel.rotation.z = -Math.PI / 2;
+  fwdBarrel.position.set(aftX + aftBarrelLen + fwdBarrelLen * 0.5, cy, 0);
+  fwdBarrel.castShadow = true;
+
+  const noseShell = new THREE.Mesh(createOgiveGeometry(r, noseH, 36), mats.hlsWhite);
+  noseShell.rotation.z = -Math.PI / 2;
+  noseShell.position.set(noseStartX, cy, 0);
+  noseShell.castShadow = true;
+
+  const outerHullEntries = [
+    { mesh: aftBarrel, opaqueMat: mats.steel },
+    { mesh: fwdBarrel, opaqueMat: mats.hlsWhite },
+    { mesh: noseShell, opaqueMat: mats.hlsWhite },
+  ];
+  inner.add(aftBarrel, fwdBarrel, noseShell);
+
+  // Subtle Lunar Starship V4 signature collar bands + exposed forward cupola panoramic window (facing +Z/+X!)
+  const solarTrim = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.012, r * 1.012, 0.42, 32, 1, true), mats.solar);
+  solarTrim.rotation.z = -Math.PI / 2;
+  solarTrim.position.set(noseStartX - 0.02, cy, 0);
+  const habAccent = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.014, r * 1.014, 0.22, 32, 1, true), mats.reserveBand);
+  habAccent.rotation.z = -Math.PI / 2;
+  habAccent.position.set(noseStartX + 0.24, cy, 0);
+  inner.add(solarTrim, habAccent);
+
+  const cupRBot = ogiveRadius(r, 0.16) * 1.016;
+  const cupRTop = ogiveRadius(r, 0.42) * 1.016;
+  const cupolaWin = new THREE.Mesh(
+    new THREE.CylinderGeometry(cupRTop, cupRBot, 0.88, 24, 1, true, -0.82, 1.64),
+    mats.cabinGlass
+  );
+  cupolaWin.rotation.z = -Math.PI / 2;
+  cupolaWin.position.set(noseStartX + noseH * 0.29, cy, 0);
+  inner.add(cupolaWin);
+
+  const noseCap = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.18, 14), mats.steelDark);
+  noseCap.rotation.z = -Math.PI / 2;
+  noseCap.position.set(noseStartX + noseH - 0.04, cy, 0);
+  inner.add(noseCap);
+
+  // Exposed aft steel ring (engines removed) + bolted pressurized EVA airlock vestibule, suitports & entry ramp (-X end)
+  const aftCollar = new THREE.Mesh(new THREE.TorusGeometry(r * 1.02, 0.055, 8, 32), mats.steelDark);
+  aftCollar.rotation.y = Math.PI / 2;
+  aftCollar.position.set(aftX, cy, 0);
+  const aftBulk = new THREE.Mesh(
+    new THREE.SphereGeometry(r * 0.99, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    mats.steelChrome
+  );
+  aftBulk.rotation.z = Math.PI / 2;
+  aftBulk.scale.set(1, 0.42, 1);
+  aftBulk.position.set(aftX, cy, 0);
+  const airlockTunnel = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.68, 1.45, 20), mats.hlsWhite);
+  airlockTunnel.rotation.z = Math.PI / 2;
+  airlockTunnel.position.set(aftX - 0.96, cy - 0.18, 0);
+  airlockTunnel.castShadow = true;
+  const airlockTrim = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.045, 8, 20), mats.reserveBand);
+  airlockTrim.rotation.y = Math.PI / 2;
+  airlockTrim.position.set(aftX - 1.66, cy - 0.18, 0);
+  const hatchDoor = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.56), mats.steelDark);
+  hatchDoor.position.set(aftX - 1.70, cy - 0.22, 0);
+  const hatchGlass = new THREE.Mesh(
+    new THREE.BoxGeometry(0.09, 0.20, 0.28),
+    new THREE.MeshBasicMaterial({ color: 0xfef08a, toneMapped: false })
+  );
+  hatchGlass.position.set(aftX - 1.71, cy - 0.02, 0);
+  const airlockStands = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.34, 0.95), mats.steelDark);
+  airlockStands.position.set(aftX - 1.05, 0.17, 0);
+  const ramp = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.08, 0.82), mats.truss);
+  ramp.position.set(aftX - 2.28, 0.24, 0);
+  ramp.rotation.z = 0.28;
+  const evaApron = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 2.8), mats.steelDark);
+  evaApron.position.set(aftX - 2.45, 0.06, 0);
+  evaApron.receiveShadow = true;
+  inner.add(aftCollar, aftBulk, airlockTunnel, airlockTrim, hatchDoor, hatchGlass, airlockStands, ramp, evaApron);
+
+  // Thick solid beveled regolith overburden vault shielding barrel from radiation, micrometeoroids & thermal swings
+  const vaultShape = new THREE.Shape();
+  vaultShape.moveTo(-2.55, 0);
+  vaultShape.quadraticCurveTo(-2.05, 1.85, -1.12, 2.38);
+  vaultShape.quadraticCurveTo(0, 2.72, 1.12, 2.38);
+  vaultShape.quadraticCurveTo(2.05, 1.85, 2.55, 0);
+  vaultShape.closePath();
+  const vaultLen = 9.35; // covers x: -6.10 .. +3.25 so aft airlock collar & white cupola nosecone remain clearly recognizable!
+  const vaultGeo = new THREE.ExtrudeGeometry(vaultShape, {
+    depth: vaultLen,
+    bevelEnabled: true,
+    bevelThickness: 0.52,
+    bevelSize: 0.32,
+    bevelSegments: 3,
+  });
+  vaultGeo.rotateY(Math.PI / 2); // extrude depth runs along +X
+  const habMound = new THREE.Mesh(vaultGeo, moundMatOpaque);
+  habMound.position.set(-6.10, -0.06, 0);
+  habMound.castShadow = true;
+  habMound.receiveShadow = true;
+  inner.add(habMound);
+
+  // Molded steel retaining-wall collar rings framing both ends where the Starship hull enters the regolith vault
+  [-6.56, 3.68].forEach((rx) => {
+    const collar = new THREE.Mesh(
+      new THREE.TorusGeometry(r * 1.14, 0.14, 8, 28, Math.PI),
+      mats.steelDark
+    );
+    collar.rotation.y = Math.PI / 2;
+    collar.position.set(rx, cy - 0.05, 0);
+    inner.add(collar);
+  });
+
+  // Top-ridge life-support thermal radiators, atmospheric scrubber vents & comms mast protruding cleanly above regolith
+  [-3.2, 0.8].forEach((rx) => {
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.45, 0.7), mats.steelDark);
+    plinth.position.set(rx, 2.52, 0);
+    const rad = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.45, 0.07), mats.radiator);
+    rad.position.set(rx, 3.45, 0);
+    rad.castShadow = true;
+    const scrub = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.58, 12), mats.hlsWhite);
+    scrub.position.set(rx + 1.55, 2.68, -0.28);
+    inner.add(plinth, rad, scrub);
+  });
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 2.35, 6), mats.truss);
+  mast.position.set(2.55, 3.55, -0.35);
+  const dish = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.20, 14, 1, true), mats.hlsWhite);
+  dish.rotation.x = Math.PI * 0.62;
+  dish.position.set(2.55, 4.65, -0.25);
+  const beacon = new THREE.Mesh(
+    new THREE.SphereGeometry(0.11, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0x34d399, toneMapped: false })
+  );
+  beacon.position.set(-4.95, 2.92, 0);
+  inner.add(mast, dish, beacon);
+
+  // ---- FULL-HULL PRESSURIZED INTERIOR (100% converted to habitable decks — zero propellant tanks! Visible in Cutaway 'C') ----
+  const interior = new THREE.Group();
+  interior.visible = false;
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide });
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.50, metalness: 0.40, side: THREE.DoubleSide });
+  const greenPlantMat = new THREE.MeshStandardMaterial({
+    color: 0x22c55e,
+    emissive: new THREE.Color(0x16a34a),
+    emissiveIntensity: 0.72,
+    roughness: 0.7,
+    side: THREE.DoubleSide,
+  });
+
+  // Two continuous longitudinal aluminum deck floors spanning aft bulkhead straight into nose ogive
+  const lowerDeck = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.06, r * 1.66), floorMat);
+  lowerDeck.position.set(-0.75, cy - 0.34, 0);
+  const upperDeck = new THREE.Mesh(new THREE.BoxGeometry(11.3, 0.055, r * 1.72), floorMat);
+  upperDeck.position.set(-0.95, cy + 0.14, 0);
+  interior.add(lowerDeck, upperDeck);
+
+  // Structural circular ring pressure bulkheads with open central inter-bay hatch passageways
+  [-4.1, -0.6, 3.0].forEach((bx) => {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.32, r * 0.94, 24), wallMat);
+    ring.rotation.y = Math.PI / 2;
+    ring.position.set(bx, cy, 0);
+    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.035, 6, 16), mats.steelDark);
+    frame.rotation.y = Math.PI / 2;
+    frame.position.set(bx, cy, 0);
+    interior.add(ring, frame);
+  });
+
+  // Subtle glowing zone ceiling LED rails & atmospheric tint strips so each full-hull deck reads clearly on cutaway
+  const zones = [
+    { x0: -6.75, x1: -4.2, color: 0xe0f2fe }, // 1. Aft EVA suitport staging & robotics workshop (former aft LOX bay)
+    { x0: -4.0,  x1: -0.7, color: 0x38bdf8 }, // 2. Science, geology & medical lab (former fwd LOX bay)
+    { x0: -0.5,  x1: 2.9,  color: 0xfde68a }, // 3. Crew quarters, galley & wardroom (former liquid methane bay)
+    { x0: 3.1,   x1: 5.7,  color: 0x86efac }, // 4. Hydroponics greenhouse & nose cupola lounge (former payload bay)
+  ];
+  zones.forEach((z) => {
+    const len = z.x1 - z.x0;
+    const xm = (z.x0 + z.x1) * 0.5;
+    const ledMat = new THREE.MeshBasicMaterial({ color: z.color, toneMapped: false });
+    const topStrip = new THREE.Mesh(new THREE.BoxGeometry(len - 0.14, 0.07, 0.24), ledMat);
+    topStrip.position.set(xm, cy + 0.66, -0.05);
+    const lowStrip = new THREE.Mesh(new THREE.BoxGeometry(len - 0.14, 0.05, 0.18), ledMat);
+    lowStrip.position.set(xm, cy + 0.08, -0.05);
+    const tintMat = new THREE.MeshBasicMaterial({ color: z.color, transparent: true, opacity: 0.22, depthWrite: false });
+    const glowVol = new THREE.Mesh(new THREE.BoxGeometry(len - 0.10, r * 1.38, r * 1.36), tintMat);
+    glowVol.position.set(xm, cy + 0.02, 0);
+    interior.add(topStrip, lowStrip, glowVol);
+  });
+
+  // Zone 1 furniture: EVA suit locker pods + workshop bench
+  for (let i = 0; i < 4; i++) {
+    const suit = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.22, 4, 8), mats.hlsWhite);
+    suit.position.set(-6.35 + i * 0.56, cy - 0.08, -0.34);
+    interior.add(suit);
+  }
+  const workBench = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.22, 0.52), mats.steelDark);
+  workBench.position.set(-5.45, cy + 0.28, -0.12);
+  interior.add(workBench);
+
+  // Zone 2 furniture: Science & medical laboratory console racks
+  [-3.25, -2.25, -1.30].forEach((lx) => {
+    const rackU = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.48), mats.hlsWhite);
+    rackU.position.set(lx, cy + 0.38, -0.28);
+    const rackL = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.36, 0.52), mats.steelDark);
+    rackL.position.set(lx, cy - 0.13, -0.18);
+    interior.add(rackU, rackL);
+  });
+
+  // Zone 3 furniture: Crew quarter cabin dividers (upper deck) + communal wardroom dining table (lower deck)
+  for (let c = 0; c < 4; c++) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, r * 1.15), wallMat);
+    wall.position.set(-0.05 + c * 0.78, cy + 0.42, -0.16);
+    interior.add(wall);
+  }
+  const table = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.18, 0.58), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.6 }));
+  table.position.set(1.2, cy - 0.20, 0.04);
+  interior.add(table);
+
+  // Zone 4 furniture: Stacked emerald hydroponics plant racks tapering inside the forward ogive nosecone
+  [[3.75, 1.12, 0.96], [4.95, 1.02, 0.62]].forEach(([gx, glen, gw]) => {
+    [-0.18, 0.32].forEach((gyOff) => {
+      const tray = new THREE.Mesh(new THREE.BoxGeometry(glen, 0.18, gw), greenPlantMat);
+      tray.position.set(gx, cy + gyOff, -0.06);
+      interior.add(tray);
+    });
+  });
+
+  inner.add(interior);
+
+  g.userData.setCutaway = (on) => {
+    habMound.material = on ? moundMatGhost : moundMatOpaque;
+    habMound.castShadow = !on;
+    outerHullEntries.forEach(({ mesh, opaqueMat }) => {
+      mesh.material = on ? mats.steelCutaway : opaqueMat;
+      mesh.castShadow = !on;
+    });
+    interior.visible = on;
+  };
+  return g;
 }
 
 // =========================================================================
@@ -1874,8 +2274,8 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
 
   const heightAt = (x, z) => {
     const r = Math.hypot(x, z);
-    // Keep central industrial plateau (~r < 28) flat & graded for depot + landing pads
-    const flatMask = Math.min(1, Math.max(0, (r - 24) / 22));
+    // Keep central industrial & Phase 3–4 habitat plateau (~r < 29) flat & graded
+    const flatMask = Math.min(1, Math.max(0, (r - 29) / 22));
     const fm = flatMask * flatMask * (3 - 2 * flatMask);
     // Rolling ridges & distant crater rim wall
     const ridge =
@@ -1923,7 +2323,7 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
   for (let i = 0; i < 48; i++) {
     const ang = (i * 2.39996) % (Math.PI * 2);
-    const rad = 28 + (i % 7) * 8.5;
+    const rad = 32 + (i % 7) * 8.5;
     const rx = Math.cos(ang) * rad;
     const rz = Math.sin(ang) * rad;
     const rock = new THREE.Mesh(rockGeo, regolithMat);
@@ -1979,20 +2379,22 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
     });
   });
 
-  // Sculpted regolith overburden mound (~0.5–1.0 m shielding covering tanks!)
+  // Sculpted regolith overburden mound (~0.5–1.0 m shielding covering tanks — DoubleSide so zero backface culling!)
   const moundMatOpaque = new THREE.MeshStandardMaterial({
     map: tex.regolith,
     color: 0x9c9d9f,
     roughness: 0.98,
     metalness: 0.0,
+    side: THREE.DoubleSide,
   });
   const moundMatGhost = new THREE.MeshStandardMaterial({
     color: 0x94a3b8,
     roughness: 0.9,
     transparent: true,
-    opacity: 0.16,
+    opacity: 0.15,
     wireframe: false,
     depthWrite: false,
+    side: THREE.DoubleSide,
   });
   const moundGeo = new THREE.CylinderGeometry(3.2, 5.2, 11.2, 20, 1, false, 0, Math.PI);
   moundGeo.rotateZ(Math.PI / 2);
@@ -2146,6 +2548,11 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
   }
   stage.add(p1OutpostGroup);
 
+  // ---- PHASE 3–4 BURIED HORIZONTAL STARSHIP V4–DERIVED HABITAT (full hull converted to pressurized space!) ----
+  const starshipHab = createBuriedStarshipHabitat(mats, moundMatOpaque, moundMatGhost);
+  starshipHab.position.set(-8.8, 0, 22.8);
+  stage.add(starshipHab);
+
   // ---- PHASE 3–4 EXPANDED MODULAR ISRU WING (supports high-throughput EML1 LOX export!) ----
   const isruExpand = new THREE.Group();
   isruExpand.position.set(-21.2, 0, -11.5);
@@ -2227,8 +2634,10 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
   addPipe(pipesP2, [new THREE.Vector3(-5.5, 0.7, 5.2), new THREE.Vector3(-1.0, 0.7, 14.2), new THREE.Vector3(6.5, 0.7, 14.2), new THREE.Vector3(10.5, 0.7, 11.5)], pipeMatCH4);
   addPipe(pipesP2, [new THREE.Vector3(-5.5, 0.7, 3.0), new THREE.Vector3(-1.0, 0.7, 13.4), new THREE.Vector3(6.5, 0.7, 13.4), new THREE.Vector3(10.5, 0.7, 10.6)], pipeMatLOX);
   addPipe(pipesP2, [new THREE.Vector3(-8.5, 0.7, 6.2), new THREE.Vector3(-10.5, 0.7, 11.8)], pipeMatCH4);
-  // Phase 3+ Pad 1 LOX export line around north side of berm
+  // Phase 3+ Pad 1 LOX export line around north side of berm + power & breathing-O2 conduit to buried Starship V4 habitat
   addPipe(pipesP3, [new THREE.Vector3(-5.5, 0.7, -2.0), new THREE.Vector3(-1.5, 0.7, -14.2), new THREE.Vector3(6.5, 0.7, -14.2), new THREE.Vector3(10.5, 0.7, -10.5)], pipeMatLOX);
+  addPipe(pipesP3, [new THREE.Vector3(-11.4, 0.45, 15.2), new THREE.Vector3(-12.6, 0.45, 18.8), new THREE.Vector3(-14.6, 0.45, 21.8)], pipeMatLOX);
+  addPipe(pipesP3, [new THREE.Vector3(-10.6, 0.45, 15.2), new THREE.Vector3(-11.8, 0.45, 18.8), new THREE.Vector3(-13.8, 0.45, 21.4)], mats.reserveBand);
   stage.add(pipesP2, pipesP3);
 
   // ---- LANDED STARSHIP V4 VEHICLES (~70 m × 9 m true proportions, phase-matched!) ----
@@ -2347,9 +2756,10 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
     { pos: new THREE.Vector3(-10, 4.4, 1.5), text: 'Regolith-Shielded Tank Farm', sub: '0.5–1.0 m overburden · LOX & methane', color: '#38bdf8', phaseMin: 2 },
     { pos: new THREE.Vector3(-9.5, 2.9, 8.8), text: 'Crew Return Reserve', sub: 'Isolated multi-mission safety tank', color: '#10b981', phaseMin: 2 },
     { pos: new THREE.Vector3(-8.5, 5.2, -12), text: 'ISRU Oxygen Plant (Open Trade)', sub: '~86 t LOX / 100 t landed · Local ascent', color: '#e2e8f0', phaseMin: 2, phaseMax: 2 },
-    { pos: new THREE.Vector3(-8.5, 5.4, -12), text: 'Expanded ISRU Oxygen Plant', sub: '~434 t LOX / 100 t landed · Feeds EML1 export', color: '#e2e8f0', phaseMin: 3, phaseMax: 3 },
-    { pos: new THREE.Vector3(-8.5, 5.4, -12), text: 'ISRU Oxygen Plant (Open Trade)', sub: '~187 t LOX / 100 t landed · Mass driver (−57%)', color: '#e2e8f0', phaseMin: 4 },
-    { pos: new THREE.Vector3(-11.0, -0.6, 18.2), text: 'Lunar-Night Backup Power', sub: 'Fuel cell / turbine · 23 t vs 142 t batteries', color: '#10b981', phaseMin: 2 },
+    { pos: new THREE.Vector3(-8.5, 5.4, -12), text: 'Expanded ISRU Oxygen Plant', sub: '~415 t LOX / 100 t landed · Feeds EML1 export', color: '#e2e8f0', phaseMin: 3, phaseMax: 3 },
+    { pos: new THREE.Vector3(-8.5, 5.4, -12), text: 'ISRU Oxygen Plant (Open Trade)', sub: '~195 t LOX / 100 t landed · Mass driver (−53%)', color: '#e2e8f0', phaseMin: 4 },
+    { pos: new THREE.Vector3(-10.5, 1.4, 15.6), text: 'Lunar-Night Backup Power', sub: 'Fuel cell / turbine · 23 t vs 142 t batteries', color: '#10b981', phaseMin: 2 },
+    { pos: new THREE.Vector3(-7.6, -0.2, 29.4), text: 'Buried Starship V4 Habitat', sub: '70 m × 9 m · Full hull pressurized · Press C cutaway', color: '#fde68a', phaseMin: 3 },
     { pos: new THREE.Vector3(1.5, 4.2, 0), text: 'Plume Blast Berm', sub: 'Protects depot from landing ejecta', color: '#cbd5e1', phaseMin: 2 },
 
     // Landed vehicles per phase
@@ -2367,6 +2777,7 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
       mound.castShadow = !on;
       tankCutawayMeshes.forEach((m) => (m.material = on ? mats.steelCutaway : mats.steel));
       tankLiquids.forEach((l) => (l.visible = on));
+      starshipHab.userData.setCutaway(on);
     },
     setPhase: (phase) => {
       const isP1 = phase === 1;
@@ -2378,6 +2789,7 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
       depotGroup.visible = hasDepot;
       isru.visible = hasDepot;
       isruExpand.visible = hasEml1;
+      starshipHab.visible = hasEml1;
       powerHub.visible = hasDepot;
       berm.visible = hasDepot;
       pad2Group.visible = hasDepot;
