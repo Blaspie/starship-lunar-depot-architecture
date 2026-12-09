@@ -248,11 +248,36 @@ export const VIEWS = {
       { color: 'amber', text: 'Bulk methane tankers deliver ~808 t/trip (~1 per 3.4 cargo in P3; ~1 per 7.4 in P4).' },
     ],
   },
+  starbase_la: {
+    id: 'starbase_la',
+    stage: 'starbase_la',
+    label: 'Starbase, LA',
+    key: '2',
+    badge: 'EARTH SPACEPORT · VERMILION PARISH, LOUISIANA',
+    title: 'Starbase, Louisiana (Gulf Coast)',
+    subtitle: 'Near Pecan Island (~29.6°N, 92.4°W) · ~125,000 Acres · 5 Dual-Pad Complexes',
+    description:
+      'Planned mega-spaceport announced by SpaceX and Louisiana in August 2026 on ~125,000 acres of coastal marshland near Pecan Island (most acreage preserved as wetland and acoustic buffer). Combines five dual-pad Starship launch complexes (10 initial pads), pipeline-fed natural gas methane liquefaction and air separation units, on-site power generation, Starfactory and Gigabay processing, an airport, employee housing, and a Freshwater Bayou deep-water barge wharf.',
+    marsNote: 'Concept note: Layout synthesizes SpaceX’s August 2026 Starbase, LA disclosures (spacex.com/sites/starbase-la) and Vermilion Parish geography with community speculation; rocket and tower heights are emphasized for overview clarity.',
+    specs: [
+      { k: 'Total Footprint', v: '~125,000 acres (~506 km²)' },
+      { k: 'Site Latitude', v: '~29.6°N (28.5–30° LEO fit)' },
+      { k: 'Planned Pads', v: '5 complexes × 2 = 10 pads' },
+      { k: 'Cadence Target', v: 'Up to ~30 flights/day' },
+      { k: 'Target Schedule', v: 'Build ~2027 · Launch ~2029' },
+      { k: 'Marine Access', v: 'Freshwater Bayou barge port' },
+    ],
+    highlights: [
+      { color: 'violet', text: 'Switch Phases P1–P4 to watch active launch complexes scale from 4 pads (2 complexes) up to all 10 pads and 4 Gigabays.' },
+      { color: 'amber', text: 'Regional natural gas pipelines feed on-site liquid methane liquefaction and air separation units—eliminating tanker trucking (press C for tank cutaway).' },
+      { color: 'cyan', text: 'Offshore rock breakwaters, hurricane ring levees, and dredged marsh restoration cells protect the surrounding Pecan Island coast.' },
+    ],
+  },
   leo: {
     id: 'leo',
     stage: 'leo',
     label: 'Dual LEO Depots',
-    key: '2',
+    key: '3',
     badge: 'NODE 1 · 350–420 KM CIRCULAR · STARSHIP V4',
     title: 'Dual V4 Stretched LEO Depots',
     subtitle: '2× ~3,000 t Combined (~6,000 t) · ~70 m × 9 m · Reusable Launch',
@@ -277,7 +302,7 @@ export const VIEWS = {
     id: 'eml1',
     stage: 'eml1',
     label: 'EML1 Hub',
-    key: '3',
+    key: '4',
     badge: 'NODE 2 · EARTH–MOON L1 HALO / LISSAJOUS',
     title: 'Paired EML1 Methalox Depot',
     subtitle: '~58,000 km Lunar Alt. · Benign Thermal · Anytime Polar Access',
@@ -301,7 +326,7 @@ export const VIEWS = {
     id: 'surface',
     stage: 'surface',
     label: 'Lunar South Pole',
-    key: '4',
+    key: '5',
     badge: 'NODE 3 · LUNAR SOUTH POLE · SUNLIT RIDGE',
     title: 'South Pole Surface Methalox Depot',
     subtitle: 'Local ISRU LOX (78%) + EML1-Routed Methane Buffer (22%)',
@@ -325,7 +350,7 @@ export const VIEWS = {
     id: 'truescale',
     stage: 'cislunar',
     label: 'True Distance',
-    key: '5',
+    key: '6',
     badge: 'PROPORTIONAL EARTH–MOON SPACING (60.3 EARTH RADII)',
     title: 'True Earth–EML1–Moon Distance Ratio',
     subtitle: 'Earth–Moon: 384,400 km · EML1: 326,400 km (84.9% to Moon)',
@@ -352,6 +377,33 @@ export const VIEWS = {
 export function getViewForPhase(viewId, phase) {
   const base = VIEWS[viewId];
   if (!base) return null;
+
+  if (viewId === 'starbase_la') {
+    const map = {
+      1: { badge: 'EARTH SPACEPORT · PHASE 1 · ~2029–2030 INITIAL OPS', active: '4 pads (LC-1 & LC-2)', bays: '1 Gigabay · 3 sites in build', note: 'Early orbital tanker ramp-up begins at LC-1 and LC-2 nearest Freshwater Bayou Wharf while LC-3 through LC-5 sit under dredged fill construction.' },
+      2: { badge: 'EARTH SPACEPORT · PHASE 2 · EXPANDING CADENCE', active: '6 pads (LC-1 to LC-3)', bays: '2 Gigabays · 2 sites in build', note: 'Third dual-pad complex and expanded Starfactory wing come online to feed ~8.6 Earth tankers per lunar cargo flight alongside Texas and Florida sites.' },
+      3: { badge: 'EARTH SPACEPORT · PHASE 3 · HIGH-CADENCE TANKER HUB', active: '8 pads (LC-1 to LC-4)', bays: '3 Gigabays · 1 site in build', note: 'Pipeline-fed methane liquefaction and air separation sustain routine EML1 tanker and cargo waves (~6.1 tankers per 200 t lunar cargo mission).' },
+      4: { badge: 'EARTH SPACEPORT · PHASE 4 · FULL 10-PAD MASTER PLAN', active: '10 pads (LC-1 to LC-5)', bays: '4 Gigabays · Full buildout', note: 'All five dual-pad launch complexes active—built to scale long-term toward 30+ daily Starship flights for mature lunar bases and Mars waves.' },
+    };
+    const m = map[phase] || map[3];
+    return {
+      ...base,
+      badge: m.badge,
+      specs: [
+        { k: 'Active Launch Pads', v: m.active },
+        { k: 'Vertical Integration', v: m.bays },
+        { k: 'Total Footprint', v: '~125,000 acres (~29.6°N)' },
+        { k: 'Propellant Feed', v: 'Gas pipeline + air separation' },
+        { k: 'Marine Access', v: 'Freshwater Bayou (~16 mi road)' },
+        { k: 'Long-Term Target', v: 'Up to ~30 flights/day' },
+      ],
+      highlights: [
+        { color: 'violet', text: m.note },
+        { color: 'amber', text: 'Press C (Cutaway) to inspect internal liquid oxygen (cyan) and liquid methane (amber) levels in the central and pad tank farms.' },
+        { color: 'cyan', text: 'Live simulation shows a full ~150 m V4 stack launching southeast over the Gulf while a returning Super Heavy catches at LC-1.' },
+      ],
+    };
+  }
 
   if (viewId === 'leo') {
     if (phase === 1) {

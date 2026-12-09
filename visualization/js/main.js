@@ -4,7 +4,7 @@ import { EffectComposer } from '../vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/postprocessing/OutputPass.js';
-import { PHASES, VIEWS, ROUTE_INFO, getViewForPhase, getRouteCadence } from './data.js?v=7';
+import { PHASES, VIEWS, ROUTE_INFO, getViewForPhase, getRouteCadence } from './data.js?v=8';
 import {
   loadPlanetTextures,
   createStainlessTextures,
@@ -15,7 +15,7 @@ import {
   createLandingPadTexture,
   createRegolithTexture,
   createMLITexture,
-} from './textures.js?v=7';
+} from './textures.js?v=8';
 import {
   createEarthMaterial,
   createCloudMaterial,
@@ -23,7 +23,7 @@ import {
   createAtmosphereMaterial,
   createFlowArcMaterial,
   createGravityPotentialMaterial,
-} from './shaders.js?v=7';
+} from './shaders.js?v=8';
 import {
   createMaterialLibrary,
   createStarshipVehicle,
@@ -33,7 +33,8 @@ import {
   createHeroLEOStage,
   createHeroEML1Stage,
   createHeroSurfaceStage,
-} from './models.js?v=7';
+} from './models.js?v=8';
+import { createHeroStarbaseLAStage } from './starbase_la.js?v=8';
 
 // =========================================================================
 // INITIALIZATION & RENDERER
@@ -185,7 +186,8 @@ function createStarfield(glowSunTex) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  scene.add(
+  const group = new THREE.Group();
+  group.add(
     new THREE.Points(
       geo,
       new THREE.PointsMaterial({
@@ -210,7 +212,9 @@ function createStarfield(glowSunTex) {
   );
   sunSprite.position.copy(sunDir).multiplyScalar(780);
   sunSprite.scale.setScalar(135);
-  scene.add(sunSprite);
+  group.add(sunSprite);
+  scene.add(group);
+  return group;
 }
 
 // =========================================================================
@@ -284,11 +288,19 @@ function buildCislunarStage(tex, mats) {
   });
   stage.add(leoNode);
 
-  // Subtle glowing launchpad beacon on Earth's surface (Starbase/KSC latitude)
+  // Subtle glowing launchpad beacon on Earth's surface (click to open Starbase, Louisiana!)
   const earthPadBeacon = new THREE.Mesh(
     new THREE.SphereGeometry(0.16, 10, 10),
     new THREE.MeshBasicMaterial({ color: 0x67e8f9 })
   );
+  earthPadBeacon.userData.clickView = 'starbase_la';
+  const earthPadHit = new THREE.Mesh(
+    new THREE.SphereGeometry(0.72, 10, 10),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  earthPadHit.userData.clickView = 'starbase_la';
+  earthPadBeacon.add(earthPadHit);
+  clickTargets.push(earthPadBeacon, earthPadHit);
   stage.add(earthPadBeacon);
 
   const leoGlow = new THREE.Sprite(
@@ -1373,10 +1385,11 @@ async function bootstrap() {
     mliSilver: createMLITexture('#cfd8e3'),
   };
   const mats = createMaterialLibrary(tex);
-  createStarfield(mats.glowSun);
+  const starfieldGroup = createStarfield(mats.glowSun);
 
   const stages = {
     cislunar: buildCislunarStage(tex, mats),
+    starbase_la: createHeroStarbaseLAStage(tex, mats),
     leo: createHeroLEOStage(tex, mats, sunDir),
     eml1: createHeroEML1Stage(tex, mats, sunDir),
     surface: createHeroSurfaceStage(tex, mats, sunDir),
@@ -1429,11 +1442,12 @@ async function bootstrap() {
   }
 
   const CAMERA_PRESETS = {
-    cislunar:  { pos: [0, 19, 70],     target: [0, 0, 0],        minD: 2.8, maxD: 240 },
-    truescale: { pos: [0, 52, 168],    target: [0, 0, 0],        minD: 2.0, maxD: 420 },
-    leo:       { pos: [10, 15.5, 31],  target: [-0.8, 0.9, 0.6], minD: 5,   maxD: 95  },
-    eml1:      { pos: [9, 13.5, 29],   target: [-0.8, 0.7, 0.2], minD: 6,   maxD: 130 },
-    surface:   { pos: [12, 29, 67],    target: [-4.0, 2.5, 4.0], minD: 3.0, maxD: 140 },
+    cislunar:    { pos: [0, 19, 70],     target: [0, 0, 0],         minD: 2.8, maxD: 240 },
+    starbase_la: { pos: [-16, 46, 102],  target: [-8, 0.5, -6],     minD: 5.0, maxD: 210 },
+    truescale:   { pos: [0, 52, 168],    target: [0, 0, 0],         minD: 2.0, maxD: 420 },
+    leo:         { pos: [10, 15.5, 31],  target: [-0.8, 0.9, 0.6],  minD: 5,   maxD: 95  },
+    eml1:        { pos: [9, 13.5, 29],   target: [-0.8, 0.7, 0.2],  minD: 6,   maxD: 130 },
+    surface:     { pos: [12, 29, 67],    target: [-4.0, 2.5, 4.0],  minD: 3.0, maxD: 140 },
   };
 
   const inspectorEl = document.getElementById('inspector');
@@ -1507,15 +1521,49 @@ async function bootstrap() {
       if (def.stage === 'cislunar' && prevTrue !== nextTrue) {
         stages.cislunar.userData.rebuildGeometry(nextTrue);
       }
-      if (def.stage === 'surface') {
+      const isLA = def.stage === 'starbase_la';
+      starfieldGroup.visible = !isLA;
+      controls.maxPolarAngle = isLA ? Math.PI * 0.482 : Math.PI;
+      const shBound = isLA ? 72 : 48;
+      if (sunLight.shadow.camera.right !== shBound) {
+        sunLight.shadow.camera.left = -shBound;
+        sunLight.shadow.camera.right = shBound;
+        sunLight.shadow.camera.top = shBound;
+        sunLight.shadow.camera.bottom = -shBound;
+        sunLight.shadow.camera.updateProjectionMatrix();
+      }
+      if (isLA) {
+        // Warm bright Gulf Coast daylight sky & soft humid horizon haze
+        scene.background.setHex(0x78aad6);
+        scene.fog = new THREE.FogExp2(0x8fbce0, 0.00115);
+        sunLight.position.copy(stages.starbase_la.userData.daySunDir).multiplyScalar(150);
+        sunLight.intensity = 2.6;
+        earthFillLight.color.setHex(0x9ed0ff);
+        earthFillLight.groundColor.setHex(0x4c5d3d);
+        earthFillLight.intensity = 0.82;
+        rimLight.intensity = 0.26;
+        if (bloomPass) { bloomPass.strength = 0.14; bloomPass.threshold = 1.06; }
+      } else if (def.stage === 'surface') {
         // Low-angle grazing sunlight (~11° elevation) authentic to the Lunar South Pole!
+        scene.background.setHex(0x02040a);
+        scene.fog = null;
         sunLight.position.set(78, 15, 28);
         sunLight.intensity = 3.6;
+        earthFillLight.color.setHex(0x406899);
+        earthFillLight.groundColor.setHex(0x16243a);
         earthFillLight.intensity = 0.2;
+        rimLight.intensity = 0.45;
+        if (bloomPass) { bloomPass.strength = 0.40; bloomPass.threshold = 0.88; }
       } else {
+        scene.background.setHex(0x02040a);
+        scene.fog = null;
         sunLight.position.copy(sunDir).multiplyScalar(140);
         sunLight.intensity = 3.0;
+        earthFillLight.color.setHex(0x406899);
+        earthFillLight.groundColor.setHex(0x16243a);
         earthFillLight.intensity = 0.48;
+        rimLight.intensity = 0.45;
+        if (bloomPass) { bloomPass.strength = 0.40; bloomPass.threshold = 0.88; }
       }
       hideRouteTooltip();
       syncAll();
@@ -1538,6 +1586,8 @@ async function bootstrap() {
 
   function syncAll() {
     stages.cislunar.userData.syncVisibility(state);
+    stages.starbase_la.userData.setCutaway(state.cutaway);
+    stages.starbase_la.userData.setPhase(state.phase);
     stages.leo.userData.setCutaway(state.cutaway);
     stages.leo.userData.setPhase(state.phase);
     stages.eml1.userData.setCutaway(state.cutaway);
@@ -1663,15 +1713,20 @@ async function bootstrap() {
         b.classList.toggle('disabled', !eml1Avail);
         b.setAttribute('aria-disabled', String(!eml1Avail));
         b.innerHTML = eml1Avail
-          ? '<kbd>3</kbd>EML1 Hub'
-          : '<kbd>3</kbd>EML1 Hub <span class="dock-lock">P3+</span>';
+          ? '<kbd>4</kbd>EML1 Hub'
+          : '<kbd>4</kbd>EML1 Hub <span class="dock-lock">P3+</span>';
         b.title = eml1Avail
-          ? 'Inspect paired non-rotating EML1 depot (Key: 3)'
+          ? 'Inspect paired non-rotating EML1 depot (Key: 4)'
           : 'EML1 depot does not exist yet — available in Phases 3 and 4';
+      } else if (vid === 'starbase_la') {
+        b.innerHTML = '<kbd>2</kbd>Starbase, LA';
+        b.title = 'Inspect planned Starbase, Louisiana Gulf spaceport (Key: 2)';
       } else if (vid === 'leo') {
-        b.innerHTML = `<kbd>2</kbd>${state.phase === 1 ? 'LEO Depot' : 'LEO Dual Depots'}`;
+        b.innerHTML = `<kbd>3</kbd>${state.phase === 1 ? 'LEO Depot' : 'LEO Dual Depots'}`;
       } else if (vid === 'surface') {
-        b.innerHTML = `<kbd>4</kbd>${state.phase === 1 ? 'South Pole Site' : 'South Pole Base'}`;
+        b.innerHTML = `<kbd>5</kbd>${state.phase === 1 ? 'South Pole Site' : 'South Pole Base'}`;
+      } else if (vid === 'truescale') {
+        b.innerHTML = '<kbd>6</kbd>True Distance';
       }
     });
     document.querySelectorAll('.phase-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.phase) === state.phase));
@@ -1755,10 +1810,11 @@ async function bootstrap() {
     if (e.target.tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
     if (k === '1') switchView('cislunar');
-    else if (k === '2') switchView('leo');
-    else if (k === '3') switchView('eml1');
-    else if (k === '4') switchView('surface');
-    else if (k === '5') switchView('truescale');
+    else if (k === '2') switchView('starbase_la');
+    else if (k === '3') switchView('leo');
+    else if (k === '4') switchView('eml1');
+    else if (k === '5') switchView('surface');
+    else if (k === '6') switchView('truescale');
     else if (k === 'c') {
       if (state.view === 'surface' && state.phase === 1) return;
       state.cutaway = !state.cutaway;
@@ -1938,6 +1994,7 @@ async function bootstrap() {
     controls.update();
 
     if (state.activeStage === 'cislunar') stages.cislunar.userData.update(dt, simTime, state);
+    else if (state.activeStage === 'starbase_la') stages.starbase_la.userData.update(dt);
     else if (state.activeStage === 'leo') stages.leo.userData.update(dt, simTime);
     else if (state.activeStage === 'eml1') stages.eml1.userData.update(dt, simTime);
     else if (state.activeStage === 'surface') stages.surface.userData.update(dt, simTime);
