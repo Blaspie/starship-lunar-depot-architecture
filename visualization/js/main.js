@@ -4,7 +4,7 @@ import { EffectComposer } from '../vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/postprocessing/OutputPass.js';
-import { PHASES, VIEWS, ROUTE_INFO, getViewForPhase, getRouteCadence } from './data.js?v=8';
+import { VIEWS, getPhaseInfo, getRouteInfo, getViewForPhase, getRouteCadence, isMassDriverActive } from './data.js?v=9';
 import {
   loadPlanetTextures,
   createStainlessTextures,
@@ -15,7 +15,7 @@ import {
   createLandingPadTexture,
   createRegolithTexture,
   createMLITexture,
-} from './textures.js?v=8';
+} from './textures.js?v=9';
 import {
   createEarthMaterial,
   createCloudMaterial,
@@ -23,18 +23,20 @@ import {
   createAtmosphereMaterial,
   createFlowArcMaterial,
   createGravityPotentialMaterial,
-} from './shaders.js?v=8';
+} from './shaders.js?v=9';
 import {
   createMaterialLibrary,
   createStarshipVehicle,
+  createBatchFreightTug,
+  createSaddlebagLander,
   createMiniLEONode,
   createMiniEML1Node,
   createMiniFTONode,
   createHeroLEOStage,
   createHeroEML1Stage,
   createHeroSurfaceStage,
-} from './models.js?v=8';
-import { createHeroStarbaseLAStage } from './starbase_la.js?v=8';
+} from './models.js?v=9';
+import { createHeroStarbaseLAStage } from './starbase_la.js?v=9';
 
 // =========================================================================
 // INITIALIZATION & RENDERER
@@ -378,17 +380,22 @@ function buildCislunarStage(tex, mats) {
     const plumeLength = opts.plumeLength ?? 1.15;
     const ships = [];
     for (let i = 0; i < poolSize; i++) {
-      const sh = tagShip(
-        createStarshipVehicle(mats, {
-          role,
-          scale: baseScale,
-          detail: 'low',
-          hasPlume: true,
-          plumeSeed: pIdx * 3.17 + i * 1.93,
-          plumeLength,
-        }),
-        routeKey
-      );
+      const commonOpts = {
+        scale: baseScale,
+        detail: 'low',
+        hasPlume: true,
+        plumeSeed: pIdx * 3.17 + i * 1.93,
+        plumeLength,
+      };
+      let rawShip;
+      if (role === 'batch_tug_loaded' || role === 'batch_tug_empty') {
+        rawShip = createBatchFreightTug(mats, { ...commonOpts, loaded: role === 'batch_tug_loaded' });
+      } else if (role === 'batch_lander_loaded' || role === 'batch_lander_empty') {
+        rawShip = createSaddlebagLander(mats, { ...commonOpts, loaded: role === 'batch_lander_loaded', legsDeployed: false });
+      } else {
+        rawShip = createStarshipVehicle(mats, { role, ...commonOpts });
+      }
+      const sh = tagShip(rawShip, routeKey);
       sh.visible = false;
       stage.add(sh);
       fleetShips.push(sh);
@@ -409,11 +416,15 @@ function buildCislunarStage(tex, mats) {
     cargo_return:         createRoutePool('cargo_return',         'crew',          0.112, 2, 8.2, 0.60,  { plumeLength: 1.05 }),
     ch4_direct:           createRoutePool('ch4_direct',           'aerocapture',   0.116, 1, 9.4, 0.08,  { hasLunarFlyby: true, plumeLength: 1.22 }),
     aero_return:          createRoutePool('aero_return',          'aerocapture',   0.114, 1, 9.4, 0.14,  { isAero: true, hasLunarFlyby: true, plumeLength: 1.05 }),
-    cargo_leo_eml1:       createRoutePool('cargo_leo_eml1',       'crew',          0.118, 2, 9.4, 0.28,  { hasLunarFlyby: true, plumeLength: 1.24 }),
-    cargo_eml1_pole:      createRoutePool('cargo_eml1_pole',      'lunar_shuttle', 0.108, 2, 4.6, 0.18,  { plumeLength: 0.82 }),
-    cargo_pole_eml1_ret:  createRoutePool('cargo_pole_eml1_ret',  'lunar_shuttle', 0.104, 2, 4.6, 0.52,  { plumeLength: 0.78 }),
-    cargo_eml1_earth_ret: createRoutePool('cargo_eml1_earth_ret', 'crew',          0.110, 2, 9.4, 0.54,  { hasLunarFlyby: true, plumeLength: 1.05 }),
-    lox_up:               createRoutePool('lox_up',               'lunar_shuttle', 0.108, 1, 4.6, 0.06,  { plumeLength: 0.84 }),
+    cargo_leo_eml1:       createRoutePool('cargo_leo_eml1',       'crew',                0.118, 2, 9.4, 0.28,  { hasLunarFlyby: true, plumeLength: 1.24 }),
+    cargo_eml1_pole:      createRoutePool('cargo_eml1_pole',      'lunar_shuttle',       0.108, 2, 4.6, 0.18,  { plumeLength: 0.82 }),
+    cargo_pole_eml1_ret:  createRoutePool('cargo_pole_eml1_ret',  'lunar_shuttle',       0.104, 2, 4.6, 0.52,  { plumeLength: 0.78 }),
+    cargo_eml1_earth_ret: createRoutePool('cargo_eml1_earth_ret', 'crew',                0.110, 2, 9.4, 0.54,  { hasLunarFlyby: true, plumeLength: 1.05 }),
+    batch_tug_out:        createRoutePool('cargo_leo_eml1',       'batch_tug_loaded',    0.132, 1, 9.4, 0.055, { hasLunarFlyby: true, plumeLength: 1.38 }),
+    batch_tug_ret:        createRoutePool('cargo_eml1_leo_ret',   'batch_tug_empty',     0.124, 1, 9.4, 0.095, { hasLunarFlyby: true, plumeLength: 1.18 }),
+    batch_lander_dn:      createRoutePool('cargo_eml1_pole',      'batch_lander_loaded', 0.128, 1, 4.6, 0.065, { plumeLength: 0.94 }),
+    batch_lander_up:      createRoutePool('cargo_pole_eml1_ret',  'batch_lander_empty',  0.120, 1, 4.6, 0.105, { plumeLength: 0.82 }),
+    lox_up:               createRoutePool('lox_up',               'lunar_shuttle',       0.108, 1, 4.6, 0.06,  { plumeLength: 0.84 }),
     ch4_down:             createRoutePool('ch4_down',             'lunar_shuttle', 0.106, 1, 4.6, 0.012, { plumeLength: 0.80 }),
     mars_direct:          createRoutePool('mars_direct',          'crew',          0.118, 1, 7.2, 0.10,  { isEscape: true, plumeLength: 1.42 }),
   };
@@ -871,7 +882,7 @@ function buildCislunarStage(tex, mats) {
     ], false, 'centripetal');
     const arcCargoPoleEml1Ret = addTube(flowsGroup, curveCargoPoleEml1Ret, tubeR * 0.96, 0xe2e8f0, 0.76, 64, 'cargo_pole_eml1_ret', shuttleHitR);
 
-    // 2e. Phase 3/4 Empty Cargo Return Leg 2: EML1 -> Powered Lunar Flyby -> Earth direct entry (GREY — inner -Y mirror)
+    // 2e. Phase 3 Empty Cargo Return Leg 2: EML1 -> Powered Lunar Flyby -> Earth direct entry (GREY — inner -Y mirror)
     const curveCargoEml1Earth = new THREE.CatmullRomCurve3([
       eml1Pt.clone(),
       ...mirrorFlybyIn(buildFlybyArcOut(yLeIn, rFlyCargoRet)),
@@ -881,6 +892,16 @@ function buildCislunarStage(tex, mats) {
       earthEntryPt.clone(),
     ], false, 'centripetal');
     const arcCargoEml1Earth = addTube(flowsGroup, curveCargoEml1Earth, tubeR * 0.96, 0xe2e8f0, 0.76, 184, 'cargo_eml1_earth_ret', flyHitR);
+
+    // 2e-b. Phase 4 Empty Heavy Freight Tug Return: EML1 -> Powered Lunar Flyby -> LEO Depot A (all-propulsive, GREY — inner -Y mirror)
+    const curveCargoEml1Leo = new THREE.CatmullRomCurve3([
+      eml1Pt.clone(),
+      ...mirrorFlybyIn(buildFlybyArcOut(yLeIn, rFlyCargoRet)),
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.72, -yLeIn, 0.0),
+      new THREE.Vector3(leoDepPt.x + gapLE * 0.34, -yLeIn, 0.0),
+      leoDepPt.clone(),
+    ], false, 'centripetal');
+    const arcCargoEml1Leo = addTube(flowsGroup, curveCargoEml1Leo, tubeR * 0.96, 0xe2e8f0, 0.74, 176, 'cargo_eml1_leo_ret', flyHitR);
 
     // 2f. ALL PHASES: Direct LEO Depot A -> Mars Hyperbolic Escape (TERRACOTTA-RED — Earth Oberth burn!)
     const marsTipPt = new THREE.Vector3(
@@ -1105,12 +1126,12 @@ function buildCislunarStage(tex, mats) {
       arcEarthTankerUp, arcEarthCargoUp, arcEarthTankerRet, arcEarthLeoTrue, arcEarthLeoTrueMat,
       arcP1LeoFto, arcP1FtoPole, arcP1PoleEarthRet,
       arcCh4Direct, arcAeroRet, arcMarsDep,
-      arcCargoLeoEml1, arcCargoEml1Pole, arcCargoPoleEml1Ret, arcCargoEml1Earth,
+      arcCargoLeoEml1, arcCargoEml1Pole, arcCargoPoleEml1Ret, arcCargoEml1Earth, arcCargoEml1Leo,
       arcLoxUp, arcCh4Dn, arcDirect, arcCargoRet, arcP2Ch4, arcMD, mdMat,
       curveEarthTankerUp, curveEarthCargoUp, curveEarthTankerRet,
       curveP1LeoFto, curveP1FtoPole, curveP1PoleEarthRet,
       curveCh4Direct, curveAeroRet, curveMarsDep,
-      curveCargoLeoEml1, curveCargoEml1Pole, curveCargoPoleEml1Ret, curveCargoEml1Earth,
+      curveCargoLeoEml1, curveCargoEml1Pole, curveCargoPoleEml1Ret, curveCargoEml1Earth, curveCargoEml1Leo,
       curveLoxUp, curveCh4Dn, curveDirect, curveCargoRet, curveP2Ch4, curveMD,
       labels,
     };
@@ -1224,6 +1245,8 @@ function buildCislunarStage(tex, mats) {
     getLabels: () => geomState.labels || [],
     syncVisibility: (st) => {
       const p = st.phase;
+      const md = isMassDriverActive(p, st.massDriver);
+      const isBatch = p >= 4;
       const showFlows = st.showFlows;
       const isTrue = !!geomState.isTrueScale;
       const isDualLeo = p >= 2;
@@ -1237,7 +1260,7 @@ function buildCislunarStage(tex, mats) {
         leoMarkerB.position.set(0, -0.06, -0.44);
       }
       eml1Marker.visible = p >= 3;
-      eml1Mini.catcherGroup.visible = p >= 4;
+      eml1Mini.catcherGroup.visible = md;
       eml1Glow.visible = p >= 3;
       geomState.haloGroup.visible = p >= 3;
       surfBeacon.visible = p >= 1;
@@ -1269,23 +1292,23 @@ function buildCislunarStage(tex, mats) {
       geomState.arcDirect.visible = p === 2;
       geomState.arcCargoRet.visible = p === 2;
 
-      // Phase 3 & 4: mature EML1-staged cargo & propellant network (always uses aerocapture return)
-      // In Phase 4, the Electromagnetic Mass Driver completely retires chemical LOX export ascents (arcLoxUp)!
+      // Phases 3 & 4: EML1-staged cargo & propellant network; Mass Driver toggle switches top LOX export lane!
       geomState.arcCh4Direct.visible = p >= 3;
       geomState.arcAeroRet.visible = p >= 3;
       geomState.arcCargoLeoEml1.visible = p >= 3;
       geomState.arcCargoEml1Pole.visible = p >= 3;
       geomState.arcCargoPoleEml1Ret.visible = p >= 3;
-      geomState.arcCargoEml1Earth.visible = p >= 3;
-      geomState.arcLoxUp.visible = p === 3;
+      geomState.arcCargoEml1Earth.visible = p === 3;
+      geomState.arcCargoEml1Leo.visible = isBatch;
+      geomState.arcLoxUp.visible = p >= 3 && !md;
       geomState.arcCh4Dn.visible = p >= 3;
-      geomState.arcMD.visible = p >= 4;
+      geomState.arcMD.visible = md;
       geomState.arcMarsDep.visible = true;
 
       // Configure exact per-phase flight rates & steady curve-opacity hierarchy!
-      const cfg = (key, active) => {
-        const pool = routePools[key];
-        const cad = getRouteCadence(key, p);
+      const cfg = (poolKey, active, cadKey = poolKey) => {
+        const pool = routePools[poolKey];
+        const cad = getRouteCadence(cadKey, p, md);
         pool.enabled = showFlows && active && !!cad;
         pool.rate = cad ? cad.rate : 0;
         if (!pool.enabled) pool.ships.forEach((sh) => (sh.visible = false));
@@ -1301,28 +1324,33 @@ function buildCislunarStage(tex, mats) {
       cfg('cargo_return',         p === 2);
       cfg('ch4_direct',           p >= 3);
       cfg('aero_return',          p >= 3);
-      cfg('cargo_leo_eml1',       p >= 3);
-      cfg('cargo_eml1_pole',      p >= 3);
-      cfg('cargo_pole_eml1_ret',  p >= 3);
-      cfg('cargo_eml1_earth_ret', p >= 3);
-      cfg('lox_up',               p === 3);
+      cfg('cargo_leo_eml1',       p === 3);
+      cfg('cargo_eml1_pole',      p === 3);
+      cfg('cargo_pole_eml1_ret',  p === 3);
+      cfg('cargo_eml1_earth_ret', p === 3);
+      cfg('batch_tug_out',        isBatch, 'cargo_leo_eml1');
+      cfg('batch_tug_ret',        isBatch, 'cargo_eml1_leo_ret');
+      cfg('batch_lander_dn',      isBatch, 'cargo_eml1_pole');
+      cfg('batch_lander_up',      isBatch, 'cargo_pole_eml1_ret');
+      cfg('lox_up',               p >= 3 && !md);
       cfg('ch4_down',             p >= 3);
       cfg('mars_direct',          true);
 
       // Subtle steady line-opacity hierarchy reflecting per-phase traffic (zero moving curve pulses)
-      const tkRate = routePools.earth_tanker_up.rate || 6.9;
-      setFlowAlpha('earth_tanker_up',  0.40 + Math.min(0.18, tkRate * 0.013));
-      setFlowAlpha('earth_tanker_ret', 0.62 + Math.min(0.14, tkRate * 0.010));
+      const tkRate = routePools.earth_tanker_up.rate || 6.1;
+      setFlowAlpha('earth_tanker_up',  0.38 + Math.min(0.20, tkRate * 0.014));
+      setFlowAlpha('earth_tanker_ret', 0.60 + Math.min(0.16, tkRate * 0.011));
       setFlowAlpha('earth_cargo_up',   0.48);
       setFlowAlpha('p1_leo_fto',       0.52);
       setFlowAlpha('p2_ch4_direct',    0.40);
-      setFlowAlpha('ch4_direct',       p >= 4 ? 0.38 : 0.46);
-      setFlowAlpha('aero_return',      p >= 4 ? 0.66 : 0.74);
+      setFlowAlpha('ch4_direct',       md ? 0.36 : 0.46);
+      setFlowAlpha('aero_return',      md ? 0.64 : 0.74);
       setFlowAlpha('lox_up',           0.52);
-      setFlowAlpha('ch4_down',         p >= 4 ? 0.36 : 0.46);
+      setFlowAlpha('ch4_down',         md ? 0.34 : 0.46);
+      setFlowAlpha('cargo_eml1_leo_ret', 0.74);
       setFlowAlpha('mars_direct',      0.52);
 
-      mdStream.forEach((m) => (m.visible = showFlows && p >= 4));
+      mdStream.forEach((m) => (m.visible = showFlows && md));
     },
     update: (dt, t, st) => {
       routeClock += dt;
@@ -1351,13 +1379,18 @@ function buildCislunarStage(tex, mats) {
       updatePool(routePools.cargo_eml1_pole,      geomState.curveCargoEml1Pole,    routeClock, t);
       updatePool(routePools.cargo_pole_eml1_ret,  geomState.curveCargoPoleEml1Ret, routeClock, t);
       updatePool(routePools.cargo_eml1_earth_ret, geomState.curveCargoEml1Earth,   routeClock, t);
+      updatePool(routePools.batch_tug_out,        geomState.curveCargoLeoEml1,     routeClock, t);
+      updatePool(routePools.batch_tug_ret,        geomState.curveCargoEml1Leo,     routeClock, t);
+      updatePool(routePools.batch_lander_dn,      geomState.curveCargoEml1Pole,    routeClock, t);
+      updatePool(routePools.batch_lander_up,      geomState.curveCargoPoleEml1Ret, routeClock, t);
       updatePool(routePools.lox_up,               geomState.curveLoxUp,            routeClock, t);
       updatePool(routePools.ch4_down,             geomState.curveCh4Dn,            routeClock, t);
       updatePool(routePools.mars_direct,          geomState.curveMarsDep,          routeClock, t);
 
-      if (st.phase >= 4 && st.showFlows) {
+      if (isMassDriverActive(st.phase, st.massDriver) && st.showFlows) {
+        const mdSpeed = st.phase >= 4 ? 0.56 : 0.72;
         mdStream.forEach((m) => {
-          const u = wrap01(m.userData.off + routeClock * 0.72);
+          const u = wrap01(m.userData.off + routeClock * mdSpeed);
           geomState.curveMD.getPointAt(u, m.position);
         });
       }
@@ -1404,6 +1437,7 @@ async function bootstrap() {
     view: 'cislunar',
     activeStage: 'cislunar',
     phase: 3,
+    massDriver: false,
     cutaway: false,
     showFlows: true,
     showLabels: true,
@@ -1446,7 +1480,7 @@ async function bootstrap() {
     starbase_la: { pos: [-16, 46, 102],  target: [-8, 0.5, -6],     minD: 5.0, maxD: 210 },
     truescale:   { pos: [0, 52, 168],    target: [0, 0, 0],         minD: 2.0, maxD: 420 },
     leo:         { pos: [10, 15.5, 31],  target: [-0.8, 0.9, 0.6],  minD: 5,   maxD: 95  },
-    eml1:        { pos: [9, 13.5, 29],   target: [-0.8, 0.7, 0.2],  minD: 6,   maxD: 130 },
+    eml1:        { pos: [-6.5, 8.2, 31.0], target: [0.0, 0.4, 0.6], minD: 6,   maxD: 130 },
     surface:     { pos: [12, 29, 67],    target: [-4.0, 2.5, 4.0],  minD: 3.0, maxD: 140 },
   };
 
@@ -1585,15 +1619,16 @@ async function bootstrap() {
   }
 
   function syncAll() {
+    const md = isMassDriverActive(state.phase, state.massDriver);
     stages.cislunar.userData.syncVisibility(state);
     stages.starbase_la.userData.setCutaway(state.cutaway);
-    stages.starbase_la.userData.setPhase(state.phase);
+    stages.starbase_la.userData.setPhase(state.phase, md);
     stages.leo.userData.setCutaway(state.cutaway);
-    stages.leo.userData.setPhase(state.phase);
+    stages.leo.userData.setPhase(state.phase, md);
     stages.eml1.userData.setCutaway(state.cutaway);
-    stages.eml1.userData.setPhase(state.phase);
+    stages.eml1.userData.setPhase(state.phase, md);
     stages.surface.userData.setCutaway(state.cutaway);
-    stages.surface.userData.setPhase(state.phase);
+    stages.surface.userData.setPhase(state.phase, md);
   }
 
   // Projected 3D Callout Labels
@@ -1636,11 +1671,13 @@ async function bootstrap() {
     const minY = 92;
     const maxY = h - 72;
 
+    const mdNow = isMassDriverActive(state.phase, state.massDriver);
     const placed = [];
     for (const { item, el } of activeLabelItems) {
       const visible =
         (!item.phaseMin || state.phase >= item.phaseMin) &&
         (!item.phaseMax || state.phase <= item.phaseMax) &&
+        (item.massDriver === undefined || item.massDriver === mdNow) &&
         (!item.cutawayOnly || state.cutaway);
       if (!visible) {
         el.style.display = 'none';
@@ -1683,7 +1720,9 @@ async function bootstrap() {
 
   // HUD Updates & Bindings
   function updateHUD() {
-    const v = getViewForPhase(state.view, state.phase) || VIEWS[state.view];
+    const mdAvail = state.phase >= 3;
+    const mdActive = isMassDriverActive(state.phase, state.massDriver);
+    const v = getViewForPhase(state.view, state.phase, mdActive) || VIEWS[state.view];
     document.getElementById('view-badge').textContent = v.badge;
     document.getElementById('view-title').textContent = v.title;
     document.getElementById('view-subtitle').textContent = v.subtitle;
@@ -1731,7 +1770,20 @@ async function bootstrap() {
     });
     document.querySelectorAll('.phase-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.phase) === state.phase));
 
-    const ph = PHASES[state.phase];
+    const mdBtn = document.getElementById('btn-mass-driver');
+    const mdStateEl = document.getElementById('md-state');
+    if (mdBtn) {
+      mdBtn.disabled = !mdAvail;
+      mdBtn.classList.toggle('disabled', !mdAvail);
+      mdBtn.classList.toggle('active', mdActive);
+      mdBtn.setAttribute('aria-pressed', String(mdActive));
+      mdBtn.title = mdAvail
+        ? 'Toggle Lunar Electromagnetic Mass Driver (Shortcut: M)'
+        : 'Mass Driver delivers LOX to EML1 — available in Phases 3 and 4';
+    }
+    if (mdStateEl) mdStateEl.textContent = mdAvail ? (mdActive ? 'ON' : 'OFF') : 'P3+';
+
+    const ph = getPhaseInfo(state.phase, mdActive);
     document.getElementById('phase-title').textContent = ph.title;
     document.getElementById('phase-summary').textContent = ph.summary;
     document.getElementById('phase-metrics').innerHTML = ph.metrics
@@ -1741,6 +1793,8 @@ async function bootstrap() {
     const deltaEl = document.getElementById('phase-eff-delta');
     deltaEl.textContent = ph.launchesDelta;
     deltaEl.classList.toggle('is-base', state.phase === 1);
+    const effNoteEl = document.getElementById('phase-eff-note');
+    if (effNoteEl && ph.effNote) effNoteEl.textContent = ph.effNote;
 
     const cutBtn = document.getElementById('tog-cutaway');
     const noSurfTanks = state.view === 'surface' && state.phase === 1;
@@ -1773,6 +1827,16 @@ async function bootstrap() {
       updateHUD();
     })
   );
+
+  function toggleMassDriver() {
+    if (state.phase < 3) return;
+    state.massDriver = !state.massDriver;
+    hideRouteTooltip();
+    syncAll();
+    updateHUD();
+  }
+  const mdToggleBtn = document.getElementById('btn-mass-driver');
+  if (mdToggleBtn) mdToggleBtn.addEventListener('click', toggleMassDriver);
 
   function bindToggle(id, key) {
     document.getElementById(id).addEventListener('click', () => {
@@ -1821,6 +1885,7 @@ async function bootstrap() {
       syncAll();
       updateHUD();
     }
+    else if (k === 'm') toggleMassDriver();
     else if (k === 'g') { state.showGravity = !state.showGravity; syncAll(); updateHUD(); }
     else if (k === 'b') { state.useBloom = !state.useBloom; updateHUD(); }
     else if (k === 'l') { state.showLabels = !state.showLabels; updateHUD(); }
@@ -1840,12 +1905,13 @@ async function bootstrap() {
 
   let activeTooltipKey = null;
   function showRouteTooltip(key, clientX, clientY) {
-    const info = ROUTE_INFO[key];
+    const mdActive = isMassDriverActive(state.phase, state.massDriver);
+    const info = getRouteInfo(key, state.phase, mdActive);
     if (!info) { hideRouteTooltip(); return; }
-    const cacheKey = `${key}:p${state.phase}`;
+    const cacheKey = `${key}:p${state.phase}:md${mdActive ? 1 : 0}`;
     if (activeTooltipKey !== cacheKey) {
       activeTooltipKey = cacheKey;
-      const cad = getRouteCadence(key, state.phase);
+      const cad = getRouteCadence(key, state.phase, mdActive);
       const cadHtml = cad ? `<span class="rt-pill rt-cadence">Cadence: ${cad.label}</span>` : '';
       routeTooltip.style.borderLeftColor = info.color;
       routeTooltip.innerHTML =

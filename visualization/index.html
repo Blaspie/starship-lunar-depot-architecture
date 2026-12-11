@@ -20,7 +20,7 @@
   <meta name="twitter:description" content="Interactive 3D Three.js model of a 4-phase Starship V4 cislunar propellant depot network across LEO, EML1, and the Lunar South Pole." />
   <meta name="twitter:image" content="https://blaspie.github.io/starship-lunar-depot-architecture/assets/og_preview.jpg" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2302040a' stroke='%2338bdf8' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2338bdf8'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./style.css?v=8" />
+  <link rel="stylesheet" href="./style.css?v=9" />
 </head>
 <body>
   <div id="canvas-wrap">
@@ -49,10 +49,14 @@
 
     <div class="phase-bar" role="group" aria-label="Architecture Phase">
       <span class="phase-label">PHASE</span>
-      <button class="phase-btn" data-phase="1" title="NASA Artemis Pre-ISRU (LEO + Temporary Final Tanking Orbit)">P1<span>Pre-ISRU</span></button>
-      <button class="phase-btn" data-phase="2" title="Surface ISRU Activation">P2<span>Surface</span></button>
-      <button class="phase-btn active" data-phase="3" title="Mature 3-Node Network">P3<span>Mature</span></button>
-      <button class="phase-btn" data-phase="4" title="Far-Term Mass Driver Upgrade">P4<span>Mass Driver</span></button>
+      <button class="phase-btn" data-phase="1" title="Phase 1: Pre-ISRU (LEO + Temporary Final Tanking Orbit)">P1<span>Pre-ISRU</span></button>
+      <button class="phase-btn" data-phase="2" title="Phase 2: Lunar ISRU Oxygen (South Pole Depot)">P2<span>Lunar ISRU</span></button>
+      <button class="phase-btn active" data-phase="3" title="Phase 3: EML1 Depot (toggle Mass Driver with M)">P3<span>EML1 Depot</span></button>
+      <button class="phase-btn" data-phase="4" title="Phase 4: Cargo Batching — 1,200 t Tug + 2× 600 t Lander (toggle Mass Driver with M)">P4<span>Cargo Batching</span></button>
+      <span class="phase-divider" aria-hidden="true"></span>
+      <button id="btn-mass-driver" class="md-toggle" type="button" aria-pressed="false" title="Toggle Lunar Electromagnetic Mass Driver (Shortcut: M · Available in Phases 3 & 4)">
+        <span class="md-dot"></span>Mass Driver<span id="md-state" class="md-state">OFF</span>
+      </button>
     </div>
 
     <div class="top-actions">
@@ -63,7 +67,7 @@
 
   <!-- Subtle Phase Banner (Top-Left below header) -->
   <div id="phase-card" class="hud-el glass">
-    <div id="phase-title" class="phase-card-title">Phase 3 — Mature Three-Node Network</div>
+    <div id="phase-title" class="phase-card-title">Phase 3 — EML1 Depot</div>
     <p id="phase-summary" class="phase-card-summary"></p>
     <div id="phase-metrics" class="phase-metrics"></div>
     <div class="phase-eff-box">
@@ -72,7 +76,7 @@
         <span id="phase-eff-delta" class="phase-eff-delta">−49% vs. P1</span>
       </div>
       <div id="phase-eff-val" class="phase-eff-val">~3.5 launches</div>
-      <div class="phase-eff-note">Steady-state V4 Earth launches per 100 t cargo (~200 t tanker, 200 t payload, reusable fleet, ideal zero loss). Excludes transfer/boil-off losses, setup launches, and lunar oxygen mining scale.</div>
+      <div id="phase-eff-note" class="phase-eff-note">Steady-state V4 Earth launches per 100 t cargo (~200 t reusable lift to LEO, ideal zero loss). Press M or toggle Mass Driver in P3–P4 to compare chemical shuttle vs. electromagnetic LOX export.</div>
     </div>
   </div>
 
@@ -131,7 +135,7 @@
     </div>
 
     <div class="kbd-hint">
-      Hover routes · Keys <b>1–6</b> views · <b>C</b> cutaway · <b>G</b> gravity · <b>B</b> bloom · <b>Space</b> pause
+      Hover routes · Keys <b>1–6</b> views · <b>M</b> mass driver · <b>C</b> cutaway · <b>G</b> gravity · <b>B</b> bloom · <b>Space</b> pause
     </div>
 
     <div class="attr-credit">
@@ -171,6 +175,6 @@
       });
     })();
   </script>
-  <script type="module" src="./js/main.js?v=8"></script>
+  <script type="module" src="./js/main.js?v=9"></script>
 </body>
 </html>

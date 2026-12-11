@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createMethanePlumeMaterial } from './shaders.js?v=8';
+import { createMethanePlumeMaterial } from './shaders.js?v=9';
 
 // Deterministic PRNG for procedural Vermilion Parish marsh, bayou & cloud layouts
 function mulberry32(seed) {

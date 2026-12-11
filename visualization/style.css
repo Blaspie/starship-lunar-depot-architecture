@@ -184,21 +184,22 @@ html, body {
 .phase-btn {
   display: inline-flex;
   align-items: baseline;
-  gap: 5px;
-  padding: 6px 11px;
+  gap: 4px;
+  padding: 6px 9px;
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
   color: var(--muted);
   font-family: var(--font-sans);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.16s ease;
 }
 
 .phase-btn span {
-  font-size: 10px;
+  font-size: 9.8px;
   font-weight: 500;
   opacity: 0.85;
 }
@@ -212,6 +213,77 @@ html, body {
   color: #e0f2fe;
   background: rgba(56, 189, 248, 0.18);
   border-color: var(--border-hi);
+}
+
+.phase-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+  margin: 0 3px;
+  flex-shrink: 0;
+}
+
+.md-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.7);
+  color: #cbd5e1;
+  font-family: var(--font-sans);
+  font-size: 10.6px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+
+.md-toggle:hover:not(.disabled) {
+  border-color: rgba(125, 211, 252, 0.55);
+  color: #f0f9ff;
+}
+
+.md-toggle.active {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(125, 211, 252, 0.72);
+  color: #e0f2fe;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.24);
+}
+
+.md-toggle.disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.md-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #64748b;
+  transition: all 0.16s ease;
+}
+
+.md-toggle.active .md-dot {
+  background: #7dd3fc;
+  box-shadow: 0 0 8px #38bdf8;
+}
+
+.md-state {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(100, 116, 139, 0.28);
+  color: #94a3b8;
+  letter-spacing: 0.04em;
+}
+
+.md-toggle.active .md-state {
+  background: rgba(56, 189, 248, 0.32);
+  color: #bae6fd;
 }
 
 .top-actions {

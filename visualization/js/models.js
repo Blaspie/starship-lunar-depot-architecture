@@ -7,7 +7,7 @@ import {
   createPlasmaMaterial,
   createMethanePlumeMaterial,
   createGlowTexture,
-} from './shaders.js?v=8';
+} from './shaders.js?v=9';
 
 export function createMaterialLibrary(tex) {
   return {
@@ -811,6 +811,349 @@ export function createStarshipVehicle(mats, {
 
   g.scale.setScalar(scale);
   g.userData.plasmaMat = plasmaMat;
+  g.userData.plume = plume;
+  return g;
+}
+
+// Reusable aerospace modular cargo cassette / pallet (standardized Phase 4 intermodal unit)
+function createCargoCassette(mats, w, h, d, skinIndex = 0, isHero = true) {
+  const cg = new THREE.Group();
+  const skins = [mats.hlsWhite, mats.mliSilver, mats.mliGold, mats.whitePaint];
+  const bodyMat = skins[skinIndex % skins.length];
+  const core = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bodyMat);
+  core.castShadow = isHero;
+  core.receiveShadow = isHero;
+  cg.add(core);
+
+  // Structural twist-lock end collars + vivid emerald intermodal stripe
+  const stripe = new THREE.Mesh(
+    new THREE.BoxGeometry(w * 1.03, h * 0.14, d * 1.03),
+    skinIndex % 3 === 2 ? mats.ch4Band : mats.reserveBand
+  );
+  cg.add(stripe);
+
+  if (isHero) {
+    [-0.44, 0.44].forEach((frac) => {
+      const frame = new THREE.Mesh(
+        new THREE.BoxGeometry(w * 1.05, h * 0.10, d * 1.05),
+        mats.steelDark
+      );
+      frame.position.y = frac * h;
+      cg.add(frame);
+    });
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(w * 0.10, h * 0.96, d * 1.04), mats.truss);
+    cg.add(rib);
+  }
+  return cg;
+}
+
+// Shared 6-engine Raptor Vacuum aft ring + optional constant-size volumetric plume rig for Phase 4 freighters
+function attachSixRaptorVacAndPlume(g, mats, r, isHero, hasPlume, plumeSeed, plumeLength, spriteScale = 7.0) {
+  const segs = isHero ? 16 : 8;
+  const cavity = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, isHero ? 28 : 14), mats.raptorCavity);
+  cavity.rotation.x = Math.PI / 2;
+  cavity.position.y = 0.04;
+  g.add(cavity);
+
+  const bellGeo = new THREE.CylinderGeometry(0.11, 0.285, 0.62, segs, 1, true);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const bell = new THREE.Mesh(bellGeo, mats.raptorBell);
+    bell.position.set(Math.cos(a) * r * 0.56, -0.26, Math.sin(a) * r * 0.56);
+    g.add(bell);
+    if (isHero) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.022, 6, 14), mats.raptorBronze);
+      band.rotation.x = Math.PI / 2;
+      band.position.set(bell.position.x, -0.32, bell.position.z);
+      g.add(band);
+    }
+  }
+
+  let plume = null;
+  if (hasPlume) {
+    const geos = getSharedPlumeGeometries();
+    const plumeGroup = new THREE.Group();
+    plumeGroup.position.y = -0.56;
+    plumeGroup.scale.set(1, plumeLength, 1);
+
+    const outerMat = createMethanePlumeMaterial({ isCore: false, seed: plumeSeed });
+    const innerMat = createMethanePlumeMaterial({ isCore: true, seed: plumeSeed + 1.7 });
+
+    const outerMesh = new THREE.Mesh(geos.outer, outerMat);
+    outerMesh.renderOrder = 2;
+    outerMesh.raycast = noopRaycast;
+    outerMesh.userData.isPlume = true;
+
+    const innerMesh = new THREE.Mesh(geos.inner, innerMat);
+    innerMesh.renderOrder = 3;
+    innerMesh.raycast = noopRaycast;
+    innerMesh.userData.isPlume = true;
+
+    plumeGroup.add(outerMesh, innerMesh);
+    g.add(plumeGroup);
+
+    const spriteMat = new THREE.SpriteMaterial({
+      map: mats.glowMethane,
+      color: 0xe0f2fe,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const nozzleSprite = new THREE.Sprite(spriteMat);
+    nozzleSprite.position.y = -0.98;
+    nozzleSprite.scale.setScalar(spriteScale);
+    nozzleSprite.renderOrder = 4;
+    nozzleSprite.raycast = noopRaycast;
+    nozzleSprite.userData.isPlume = true;
+    g.add(nozzleSprite);
+
+    plume = {
+      group: plumeGroup,
+      outerMat,
+      innerMat,
+      sprite: nozzleSprite,
+      baseLength: plumeLength,
+      baseSpriteScale: spriteScale,
+      seed: plumeSeed,
+    };
+  }
+  return plume;
+}
+
+// Phase 4 Variant A: LEO <-> EML1 All-Propulsive Open-Spine Heavy Freight Tug (1,200 t = 6 × 200 t pallet batch, ~145 t dry)
+// Tile-less, flap-less, fairing-less 2,300 t V4 tank core + skeletal forward truss spine clamped with modular cassettes.
+export function createBatchFreightTug(mats, {
+  loaded = true,
+  scale = 1.0,
+  detail = 'hero',
+  hasPlume = false,
+  plumeSeed = 0.0,
+  plumeLength = 1.32,
+} = {}) {
+  const g = new THREE.Group();
+  const isHero = detail === 'hero';
+  const segs = isHero ? 36 : 16;
+  const r = 0.92;
+  const tankH = 7.6;
+
+  // Aft 2,300 t normal-boiling-point stainless tank core (no heat shield or aero flaps)
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(r, r, tankH, segs), mats.steel);
+  core.position.y = tankH * 0.5;
+  core.castShadow = isHero;
+  core.receiveShadow = isHero;
+  g.add(core);
+
+  // Silver MLI thermal collar + LOX/CH4 indicator bands + clean low-profile forward bulkhead dome (no hat)
+  const mliWrap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.022, r * 1.022, tankH * 0.42, segs, 1, true), mats.mliSilver);
+  mliWrap.position.y = tankH * 0.52;
+  g.add(mliWrap);
+
+  const loxBand = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.03, r * 1.03, 0.28, segs), mats.loxBand);
+  loxBand.position.y = 1.45;
+  const ch4Band = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.03, r * 1.03, 0.28, segs), mats.ch4Band);
+  ch4Band.position.y = 5.95;
+  const aftRing = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.04, r * 1.04, 0.46, segs), mats.steelDark);
+  aftRing.position.y = 0.23;
+  const fwdDome = new THREE.Mesh(
+    new THREE.SphereGeometry(r * 0.98, segs, 12, 0, Math.PI * 2, 0, Math.PI * 0.42),
+    mats.steelChrome
+  );
+  fwdDome.scale.y = 0.45;
+  fwdDome.position.y = tankH;
+  g.add(loxBand, ch4Band, aftRing, fwdDome);
+
+  // Compact twin fold-out solar/radiator paddles mounted cleanly aft on ±X flanks
+  [-1, 1].forEach((sx) => {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 0.08), mats.truss);
+    arm.position.set(sx * (r + 0.2), 6.75, 0);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(isHero ? 1.85 : 1.5, 0.04, 0.72), mats.solar);
+    panel.position.set(sx * (r + (isHero ? 1.32 : 1.12)), 6.75, 0);
+    g.add(arm, panel);
+  });
+
+  // Forward square open spaceframe cargo spine (y = 7.6 .. 15.1) — holds 6 × 200 t modular pallet stations
+  const spineStart = tankH;
+  const spineLen = 7.5;
+  const spHalf = 0.44;
+  const railGeo = new THREE.CylinderGeometry(isHero ? 0.055 : 0.08, isHero ? 0.055 : 0.08, spineLen, 6);
+  for (const cx of [-spHalf, spHalf]) {
+    for (const cz of [-spHalf, spHalf]) {
+      const rail = new THREE.Mesh(railGeo, mats.steelChrome);
+      rail.position.set(cx, spineStart + spineLen * 0.5, cz);
+      g.add(rail);
+    }
+  }
+  const nBays = 3;
+  for (let b = 0; b <= nBays; b++) {
+    const by = spineStart + (b / nBays) * spineLen;
+    const collar = new THREE.Mesh(
+      new THREE.BoxGeometry(spHalf * 2.25, 0.14, spHalf * 2.25),
+      b === nBays ? mats.steelDark : mats.truss
+    );
+    collar.position.y = by;
+    g.add(collar);
+  }
+  // Tapered structural struts transferring spine thrust loads into the 9 m tank skirt ring
+  for (let i = 0; i < 4; i++) {
+    const sx = i < 2 ? -1 : 1;
+    const sz = i % 2 === 0 ? -1 : 1;
+    const pA = new THREE.Vector3(sx * r * 0.68, tankH - 0.08, sz * r * 0.68);
+    const pB = new THREE.Vector3(sx * spHalf, tankH + 0.85, sz * spHalf);
+    const dv = new THREE.Vector3().subVectors(pB, pA);
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, dv.length(), 6), mats.truss);
+    st.position.addVectors(pA, pB).multiplyScalar(0.5);
+    st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dv.normalize());
+    g.add(st);
+  }
+
+  // Standardized batched modular cassettes clamped radially around the 3 axial spine tiers (4 pods × 3 tiers = 1,200 t!)
+  for (let tier = 0; tier < nBays; tier++) {
+    const ty = spineStart + (tier + 0.5) * (spineLen / nBays);
+    for (let side = 0; side < 4; side++) {
+      const ang = (side / 4) * Math.PI * 2;
+      const sx = Math.cos(ang);
+      const sz = Math.sin(ang);
+      if (loaded) {
+        const pod = createCargoCassette(mats, 0.96, 2.04, 0.96, tier * 2 + side, isHero);
+        pod.position.set(sx * (spHalf + 0.56), ty, sz * (spHalf + 0.56));
+        g.add(pod);
+      } else if (isHero) {
+        // Empty exposed twist-lock latch brackets showing open unladen spine on EML1 -> LEO return
+        const latch = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.55, 0.42), mats.reserveBand);
+        latch.position.set(sx * (spHalf + 0.08), ty, sz * (spHalf + 0.08));
+        latch.rotation.y = -ang;
+        g.add(latch);
+      }
+    }
+  }
+
+  const plume = attachSixRaptorVacAndPlume(g, mats, r, isHero, hasPlume, plumeSeed, plumeLength, 7.2);
+  g.scale.setScalar(scale);
+  g.userData.plasmaMat = null;
+  g.userData.plume = plume;
+  return g;
+}
+
+// Phase 4 Variant B: EML1 <-> South Pole Wide-Stance Saddlebag Flatbed Lunar Lander (600 t sortie, ~130 t dry)
+// Tile-less, fairing-less 2,300 t V4 core ringed low with 6 × 100 t perimeter cargo cassettes + wide outrigger legs.
+export function createSaddlebagLander(mats, {
+  loaded = true,
+  legsDeployed = true,
+  scale = 1.0,
+  detail = 'hero',
+  hasPlume = false,
+  plumeSeed = 0.0,
+  plumeLength = 0.92,
+} = {}) {
+  const g = new THREE.Group();
+  const isHero = detail === 'hero';
+  const segs = isHero ? 36 : 16;
+  const r = 0.94;
+  const coreH = 8.4;
+
+  // Lower stainless LOX barrel + upper thermal-white cryogenic methane jacket (no nosecone fairing, no hat)
+  const lower = new THREE.Mesh(new THREE.CylinderGeometry(r, r, coreH * 0.56, segs), mats.steel);
+  lower.position.y = coreH * 0.28;
+  lower.castShadow = isHero;
+  lower.receiveShadow = isHero;
+  const upper = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, coreH * 0.44, segs), mats.hlsWhite);
+  upper.position.y = coreH * 0.78;
+  upper.castShadow = isHero;
+  upper.receiveShadow = isHero;
+  const topDome = new THREE.Mesh(
+    new THREE.SphereGeometry(r * 0.99, segs, 12, 0, Math.PI * 2, 0, Math.PI * 0.38),
+    mats.steelChrome
+  );
+  topDome.scale.y = 0.36;
+  topDome.position.y = coreH;
+  g.add(lower, upper, topDome);
+
+  // Solar power collar + fuel stripe bands
+  const solarBelt = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.028, r * 1.028, 1.15, segs, 1, true), mats.solar);
+  solarBelt.position.y = 6.75;
+  const idBand = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.026, r * 1.026, 0.36, segs), mats.reserveBand);
+  idBand.position.y = 5.45;
+  const aftRing = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.05, r * 1.05, 0.48, segs), mats.steelDark);
+  aftRing.position.y = 0.24;
+  g.add(solarBelt, idBand, aftRing);
+
+  // Ring of 12 upper-mounted terminal lunar landing thrusters (avoids deep pad plume excavation at touchdown)
+  if (isHero) {
+    const thrGeo = new THREE.BoxGeometry(0.18, 0.32, 0.22);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const thr = new THREE.Mesh(thrGeo, mats.steelDark);
+      thr.position.set(Math.cos(a) * (r + 0.08), 7.82, Math.sin(a) * (r + 0.08));
+      thr.rotation.y = -a + Math.PI / 2;
+      thr.rotation.x = 0.22;
+      g.add(thr);
+    }
+  }
+
+  // Wide low-CG hexagonal saddlebag cargo rack surrounding the waist (y = 1.45 .. 4.65)
+  const ringR = 2.02;
+  [1.45, 4.55].forEach((ry) => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(ringR, isHero ? 0.075 : 0.10, 6, 6), mats.truss);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = ry;
+    g.add(ring);
+  });
+
+  const upAxis = new THREE.Vector3(0, 1, 0);
+  const addStrut = (p1, p2, rad, mat) => {
+    const d = new THREE.Vector3().subVectors(p2, p1);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, d.length(), 6), mat);
+    m.position.addVectors(p1, p2).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(upAxis, d.normalize());
+    m.castShadow = isHero;
+    g.add(m);
+  };
+
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    // Radial upper & lower truss booms + vertical outer corner stanchion
+    addStrut(new THREE.Vector3(ca * r, 1.45, sa * r), new THREE.Vector3(ca * ringR, 1.45, sa * ringR), 0.065, mats.truss);
+    addStrut(new THREE.Vector3(ca * r, 4.55, sa * r), new THREE.Vector3(ca * ringR, 4.55, sa * ringR), 0.065, mats.truss);
+    addStrut(new THREE.Vector3(ca * ringR, 1.45, sa * ringR), new THREE.Vector3(ca * ringR, 4.55, sa * ringR), 0.06, mats.steelChrome);
+    if (isHero) {
+      // Upper diagonal tension brace tying heavy saddlebag ring into upper hull thrust frame
+      addStrut(new THREE.Vector3(ca * r, 5.55, sa * r), new THREE.Vector3(ca * ringR, 4.55, sa * ringR), 0.048, mats.steelChrome);
+    }
+
+    // 6 wide-stance articulated outrigger landing legs (flush footpads at y = -1.00 when deployed, matching Pad 2 elevation!)
+    if (legsDeployed) {
+      const footR = 3.22;
+      const foot = new THREE.Vector3(ca * footR, -0.94, sa * footR);
+      addStrut(new THREE.Vector3(ca * ringR, 2.25, sa * ringR), foot, 0.085, mats.steelDark);
+      addStrut(new THREE.Vector3(ca * ringR, 1.42, sa * ringR), new THREE.Vector3(ca * (footR * 0.86), -0.35, sa * (footR * 0.86)), 0.06, mats.steelChrome);
+      addStrut(new THREE.Vector3(ca * r * 0.96, 0.35, sa * r * 0.96), foot, 0.06, mats.truss);
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.50, 0.14, 14), mats.steelDark);
+      pad.position.set(foot.x, -0.94, foot.z);
+      pad.receiveShadow = true;
+      g.add(pad);
+    } else if (isHero) {
+      // Stowed landing leg struts tucked flat beneath the hexagonal cargo rack in orbit
+      addStrut(new THREE.Vector3(ca * ringR * 0.96, 1.42, sa * ringR * 0.96), new THREE.Vector3(ca * r * 1.05, 0.25, sa * r * 1.05), 0.065, mats.steelDark);
+    }
+
+    // 6 low-slung radial 100 t modular cargo cassettes nestled mid-span on each hex face (6 × 100 t = 600 t!)
+    const am = a + Math.PI / 6;
+    const midR = r + 0.64;
+    if (loaded) {
+      const pod = createCargoCassette(mats, 1.18, 2.68, 1.02, i, isHero);
+      pod.position.set(Math.cos(am) * midR, 3.0, Math.sin(am) * midR);
+      pod.rotation.y = -am + Math.PI / 2;
+      g.add(pod);
+    }
+  }
+
+  const plume = attachSixRaptorVacAndPlume(g, mats, r, isHero, hasPlume, plumeSeed, plumeLength, 6.8);
+  g.scale.setScalar(scale);
+  g.userData.plasmaMat = null;
   g.userData.plume = plume;
   return g;
 }
@@ -1620,6 +1963,42 @@ export function createHeroLEOStage(tex, mats, sunDir) {
   });
   stage.add(mateA.group);
 
+  // Phase 4 ONLY: Dedicated 1,200 t All-Propulsive Open-Spine Heavy Freight Tug side-mated to Depot A + marshaling rack
+  const batchTugLEOGroup = new THREE.Group();
+  const batchTugLEO = createBatchFreightTug(mats, { loaded: true, scale: 0.78 });
+  batchTugLEO.rotation.z = -Math.PI / 2; // +Y spine extends forward along +X parallel to Depot A
+  batchTugLEO.position.set(-5.8, 1.75, -1.95);
+  batchTugLEOGroup.add(batchTugLEO);
+
+  const mateTugLEO = createSideMatingAssembly(mats, depotA.position, batchTugLEO.position, {
+    clampXs: [-4.0, -0.4],
+    qdX: -2.2,
+    glowColor: 0x22c55e,
+    rA: 1.06,
+    rB: 0.74,
+  });
+  batchTugLEOGroup.add(mateTugLEO.group);
+
+  // Compact open cargo-marshaling staging truss holding 2 queued 200 t cassettes above Depot A's forward dock lane
+  const rackGroup = new THREE.Group();
+  rackGroup.position.set(4.8, 4.45, -2.55);
+  const rackSpine = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 1.3), mats.truss);
+  rackGroup.add(rackSpine);
+  [-1.25, 1.25].forEach((rx, idx) => {
+    const qPod = createCargoCassette(mats, 1.65, 0.92, 0.92, idx + 1, true);
+    qPod.position.set(rx, 0.56, 0);
+    rackGroup.add(qPod);
+  });
+  [-1.9, 1.9].forEach((rx) => {
+    const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.55, 6), mats.steelChrome);
+    brace.position.set(rx, -0.9, -1.15);
+    brace.rotation.x = 0.78;
+    rackGroup.add(brace);
+  });
+  batchTugLEOGroup.add(rackGroup);
+  batchTugLEOGroup.visible = false;
+  stage.add(batchTugLEOGroup);
+
   // Phases 2–4: Visiting V4 Earth Methane Tanker mated PARALLEL SIDE-BY-SIDE on foreground Depot B's +Z flank!
   const tanker = createStarshipVehicle(mats, { role: 'aerocapture', scale: 0.90 });
   tanker.rotation.order = 'ZYX';
@@ -1656,7 +2035,9 @@ export function createHeroLEOStage(tex, mats, sunDir) {
   const labels = [
     { pos: new THREE.Vector3(-0.6, 5.5, -5.0), text: 'V4 LEO Depot A · Methalox (~3,000 t)', sub: 'Phase 1 · 70 m × 9 m · 6 Raptor Vacuum', color: '#38bdf8', phaseMax: 1 },
     { pos: new THREE.Vector3(-0.6, 5.5, -5.0), text: 'V4 Depot A · Methalox (~3,000 t)', sub: '3.55:1 · Direct South Pole & Mars', color: '#38bdf8', phaseMin: 2, phaseMax: 2 },
-    { pos: new THREE.Vector3(-0.6, 5.5, -5.0), text: 'V4 Depot A · Methalox (~3,000 t)', sub: '3.55:1 · EML1 cargo & Mars', color: '#38bdf8', phaseMin: 3 },
+    { pos: new THREE.Vector3(-0.6, 5.5, -5.0), text: 'V4 Depot A · Methalox (~3,000 t)', sub: '3.55:1 · EML1 cargo & Mars', color: '#38bdf8', phaseMin: 3, phaseMax: 3 },
+    { pos: new THREE.Vector3(-4.2, 5.9, -5.0), text: 'V4 Depot A · Methalox (~3,000 t)', sub: '2,095 t tug draw (70%) + Mars', color: '#38bdf8', phaseMin: 4 },
+    { pos: new THREE.Vector3(7.6, 6.4, -1.8), text: '1,200 t Open-Spine Freight Tug', sub: '6× 200 t pallets · Tile-less · Marshaling rack', color: '#22c55e', phaseMin: 4 },
     { pos: new THREE.Vector3(1.6, -0.3, -1.6), text: 'V4 Earth Tanker (Side-Mated)', sub: 'Parallel refueling · ~200 t lift · 9 engines', color: '#c084fc', phaseMax: 1 },
     { pos: new THREE.Vector3(-2.6, 2.5, 3.0), text: 'V4 Depot B · Methane-Heavy (~3,000 t)', sub: 'Stages direct South Pole methane', color: '#f59e0b', phaseMin: 2, phaseMax: 2 },
     { pos: new THREE.Vector3(-2.6, 2.5, 3.0), text: 'V4 Depot B · Methane-Heavy (~3,000 t)', sub: 'Stages bulk methane for EML1', color: '#f59e0b', phaseMin: 3 },
@@ -1677,8 +2058,10 @@ export function createHeroLEOStage(tex, mats, sunDir) {
     },
     setPhase: (phase) => {
       const isP1 = phase === 1;
+      const isP4 = phase >= 4;
       tankerA.visible = isP1;
       mateA.group.visible = isP1;
+      batchTugLEOGroup.visible = isP4;
       depotB.visible = phase >= 2;
       trackB.visible = phase >= 2;
       tanker.visible = phase >= 2;
@@ -1690,6 +2073,7 @@ export function createHeroLEOStage(tex, mats, sunDir) {
       const pulse = 0.45 + 0.45 * Math.sin(t * 5.0);
       mateB.glowMat.opacity = pulse;
       mateA.glowMat.opacity = pulse;
+      mateTugLEO.glowMat.opacity = pulse;
     },
   };
   return stage;
@@ -1701,9 +2085,15 @@ export function createHeroLEOStage(tex, mats, sunDir) {
 export function createHeroEML1Stage(tex, mats, sunDir) {
   const stage = new THREE.Group();
 
-  // Distant 4K Earth (upper-left) & 2K LRO Moon (mid-right) framed cleanly on opposite flanks
+  // Strictly collinear Earth <-> EML1 Depot <-> Moon axis passing directly through the depot center (0, 0.8, 0.2)!
+  // Axis angle (-55° in X-Z) sits nearly perpendicular to sunDir so both Moon (viewed from Earth side) and Earth
+  // (viewed 180° opposite from Moon side) display crisp half-lit / quarter relief; radii match EML1's ~1.5× Moon/Earth ratio.
+  const axisCenter = new THREE.Vector3(0.0, 0.8, 0.2);
+  const axisAngle = (-55 * Math.PI) / 180;
+  const toMoonDir = new THREE.Vector3(Math.cos(axisAngle), 0, Math.sin(axisAngle)).normalize();
+
   const bgEarth = new THREE.Mesh(
-    new THREE.SphereGeometry(10.5, 64, 48),
+    new THREE.SphereGeometry(14.5, 64, 48),
     createEarthMaterial(
       tex.earth.dayTex,
       tex.earth.nightTex,
@@ -1713,30 +2103,49 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
       sunDir
     )
   );
-  bgEarth.position.set(-46, 17, -112);
-  bgEarth.rotation.y = -1.75;
+  bgEarth.position.copy(axisCenter).addScaledVector(toMoonDir, -215);
+  bgEarth.rotation.y = 0.65;
   stage.add(bgEarth);
   const bgClouds = new THREE.Mesh(
-    new THREE.SphereGeometry(10.65, 56, 40),
+    new THREE.SphereGeometry(14.7, 56, 40),
     createCloudMaterial(tex.earth.cloudTex, sunDir, 0.78)
   );
   bgClouds.position.copy(bgEarth.position);
   bgClouds.rotation.copy(bgEarth.rotation);
   stage.add(bgClouds);
   const bgAtmo = new THREE.Mesh(
-    new THREE.SphereGeometry(11.15, 40, 28),
+    new THREE.SphereGeometry(15.4, 40, 28),
     createAtmosphereMaterial(sunDir, new THREE.Color(0x3b8bff), 1.25)
   );
   bgAtmo.position.copy(bgEarth.position);
   stage.add(bgAtmo);
 
   const bgMoon = new THREE.Mesh(
-    new THREE.SphereGeometry(9.6, 84, 60),
-    createMoonMaterial(tex.moon.diffTex, tex.moon.bumpTex, sunDir, { earthshine: 0.11, bumpStrength: 4.8 })
+    new THREE.SphereGeometry(15.5, 84, 60),
+    createMoonMaterial(tex.moon.diffTex, tex.moon.bumpTex, sunDir, { earthshine: 0.14, bumpStrength: 4.8 })
   );
-  bgMoon.position.set(40, -10, -106);
-  bgMoon.rotation.y = -1.55;
+  bgMoon.position.copy(axisCenter).addScaledVector(toMoonDir, 152);
+  bgMoon.rotation.y = -1.15;
   stage.add(bgMoon);
+
+  // Subtle dashed Earth <-> Moon collinear axis guide lines extending symmetrically on both sides of the depot
+  const axisMat = new THREE.LineDashedMaterial({
+    color: 0x64748b,
+    dashSize: 2.2,
+    gapSize: 2.0,
+    transparent: true,
+    opacity: 0.26,
+  });
+  [
+    [18.5, 134],
+    [-16.0, -196],
+  ].forEach(([d0, d1]) => {
+    const p0 = axisCenter.clone().addScaledVector(toMoonDir, d0);
+    const p1 = axisCenter.clone().addScaledVector(toMoonDir, d1);
+    const axisLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p0, p1]), axisMat);
+    axisLine.computeLineDistances();
+    stage.add(axisLine);
+  });
 
   // Stationary Three-Axis-Stabilized Paired Parallel Side-by-Side Depot Assembly (SpaceX side-mating, zero rotary seals!)
   // All three ~70 m hulls align along +X (noses right, aft 6-Raptor-Vacuum clusters left) so axial settling works uniformly.
@@ -1875,10 +2284,55 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
   });
   stage.add(shuttleMate.group);
 
-  // Far-Term Phase 4: Electromagnetic Mass-Driver LOX Catcher Frame + incoming canisters!
+  // Phase 4 ONLY: Intermodal cargo handoff — 600 t Saddlebag Lander docked to Module 2 + 1,200 t Open-Spine Tug linked via telescoping gantry rails!
+  const batchEML1Group = new THREE.Group();
+  const saddlebagEML1 = createSaddlebagLander(mats, { loaded: true, legsDeployed: false, scale: 0.68 });
+  saddlebagEML1.rotation.z = -Math.PI / 2;
+  saddlebagEML1.position.set(-1.1, -1.65, 4.45);
+  batchEML1Group.add(saddlebagEML1);
+
+  const landerMateEML1 = createSideMatingAssembly(mats, mod2.position, saddlebagEML1.position, {
+    clampXs: [-0.4, 3.0],
+    qdX: 1.3,
+    glowColor: 0x38bdf8,
+    rA: 1.06,
+    rB: 0.66,
+  });
+  batchEML1Group.add(landerMateEML1.group);
+
+  const batchTugEML1 = createBatchFreightTug(mats, { loaded: true, scale: 0.72 });
+  batchTugEML1.rotation.z = -Math.PI / 2;
+  batchTugEML1.position.set(-6.4, -3.25, 8.75);
+  batchEML1Group.add(batchTugEML1);
+
+  // Rigid twin telescoping rack-and-pinion cargo-transfer gantry rails bridging the Tug cargo spine directly to the Saddlebag Lander cargo ring
+  const gantryStart = new THREE.Vector3(1.05, -2.55, 7.65);
+  const gantryEnd = new THREE.Vector3(1.05, -1.45, 5.65);
+  const gDelta = new THREE.Vector3().subVectors(gantryEnd, gantryStart);
+  const gQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), gDelta.clone().normalize());
+  [-0.95, 0.95].forEach((dx) => {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, gDelta.length() + 1.1, 8), mats.steelChrome);
+    rail.position.addVectors(gantryStart, gantryEnd).multiplyScalar(0.5);
+    rail.position.x += dx;
+    rail.quaternion.copy(gQuat);
+    const guide = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, gDelta.length() + 0.9, 6), mats.reserveBand);
+    guide.position.copy(rail.position);
+    guide.position.y += 0.1;
+    guide.quaternion.copy(gQuat);
+    batchEML1Group.add(rail, guide);
+  });
+  const transitCassette = createCargoCassette(mats, 1.35, 0.68, 0.72, 2, true);
+  transitCassette.position.addVectors(gantryStart, gantryEnd).multiplyScalar(0.5);
+  batchEML1Group.add(transitCassette);
+  batchEML1Group.visible = false;
+  stage.add(batchEML1Group);
+
+  // Optional Mass-Driver LOX Catcher Frame mounted along the Moonward EML1 axis + incoming canisters!
   const catcherGroup = new THREE.Group();
-  catcherGroup.position.set(14.8, 4.8, -6.8);
+  catcherGroup.position.copy(axisCenter).addScaledVector(toMoonDir, 15.5);
+  catcherGroup.position.y = 1.6;
   catcherGroup.lookAt(bgMoon.position);
+  const moonCanisterOrigin = axisCenter.clone().addScaledVector(toMoonDir, 136);
   for (let i = 0; i < 6; i++) {
     const rad = 2.6 - i * 0.25;
     const coil = new THREE.Mesh(
@@ -1912,9 +2366,11 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
   const labels = [
     { pos: new THREE.Vector3(1.2, 3.3, 1.35), text: 'Paired V4 Depot Modules (~6,000 t)', sub: '2× 70 m · Side-by-side · Non-rotating', color: '#38bdf8' },
     { pos: new THREE.Vector3(-0.2, 6.2, -0.5), text: 'Isolated Crew Return Reserve', sub: 'Independent multi-mission tank', color: '#10b981' },
-    { pos: new THREE.Vector3(2.8, -3.1, 4.4), text: 'V4 Lunar-Only Shuttle (Side-Mated)', sub: '6 Vacuum engines · Parallel LOX & methane transfer', color: '#e2e8f0', phaseMin: 3, phaseMax: 3 },
-    { pos: new THREE.Vector3(2.8, -3.1, 4.4), text: 'V4 Lunar-Only Shuttle (Side-Mated)', sub: '6 Vacuum engines · Cargo & methane refueling', color: '#e2e8f0', phaseMin: 4 },
-    { pos: new THREE.Vector3(14.8, 8.1, -6.8), text: 'Mass-Driver LOX Catcher', sub: 'Phase 4 · ~4.5× EML1 leverage', color: '#7dd3fc', phaseMin: 4 },
+    { pos: new THREE.Vector3(2.8, -3.1, 4.4), text: 'V4 Lunar-Only Shuttle (Side-Mated)', sub: '6 Vacuum engines · Parallel LOX & methane transfer', color: '#e2e8f0', phaseMin: 3, phaseMax: 3, massDriver: false },
+    { pos: new THREE.Vector3(2.8, -3.1, 4.4), text: 'V4 Lunar-Only Shuttle (Side-Mated)', sub: '6 Vacuum engines · Cargo & methane refueling', color: '#e2e8f0', phaseMin: 3, phaseMax: 3, massDriver: true },
+    { pos: new THREE.Vector3(7.2, -1.6, 4.6), text: '600 t Saddlebag Flatbed Lander', sub: '2 sorties / batch · Low-CG cargo ring · 130 t dry', color: '#e2e8f0', phaseMin: 4 },
+    { pos: new THREE.Vector3(-4.8, -4.5, 8.9), text: '1,200 t Open-Spine Freight Tug', sub: 'All-propulsive · Gantry rail pallet transfer', color: '#22c55e', phaseMin: 4 },
+    { pos: new THREE.Vector3(catcherGroup.position.x + 1.8, catcherGroup.position.y + 3.2, catcherGroup.position.z), text: 'Mass-Driver LOX Catcher', sub: '~4.5× EML1 leverage · 0 t Earth methane', color: '#7dd3fc', phaseMin: 3, massDriver: true },
     { pos: new THREE.Vector3(2.6, 0.4, 1.35), text: 'Double Common Bulkhead', sub: 'Vacuum-jacketed · 90.2 K / 111 K · No freeze', color: '#e0f2fe', cutawayOnly: true },
   ];
 
@@ -1924,19 +2380,31 @@ export function createHeroEML1Stage(tex, mats, sunDir) {
       mod1.userData.setCutaway(on);
       mod2.userData.setCutaway(on);
     },
-    setPhase: (phase) => {
-      const p4 = phase >= 4;
-      catcherGroup.visible = p4;
-      canisters.forEach((c) => (c.visible = p4));
+    setPhase: (phase, massDriverOn = false) => {
+      const hasMD = phase >= 3 && !!massDriverOn;
+      const isP4 = phase >= 4;
+      shuttle.visible = !isP4;
+      shuttleMate.group.visible = !isP4;
+      batchEML1Group.visible = isP4;
+      catcherGroup.visible = hasMD;
+      canisters.forEach((c) => (c.visible = hasMD));
     },
     update: (dt, t) => {
       // Three-axis stabilized (non-rotating) parallel side-by-side depot; animate active cryogenic transfer glow
-      shuttleMate.glowMat.opacity = 0.45 + 0.45 * Math.sin(t * 4.8);
-      // Incoming mass-driver LOX canisters from Moon -> catcher
+      const glowPulse = 0.45 + 0.45 * Math.sin(t * 4.8);
+      shuttleMate.glowMat.opacity = glowPulse;
+      landerMateEML1.glowMat.opacity = glowPulse;
+      // Slow, gentle linear pallet handoff across telescoping gantry rails in Phase 4 (2 cm/s orbital concept)
+      if (batchEML1Group.visible) {
+        const u = 0.5 + 0.42 * Math.sin(t * 0.55);
+        transitCassette.position.lerpVectors(gantryStart, gantryEnd, u);
+        transitCassette.position.y += 0.28;
+      }
+      // Incoming mass-driver LOX canisters streaming straight along the Moon -> EML1 axis into the catcher
       if (catcherGroup.visible) {
         canisters.forEach((can) => {
           const u = (can.userData.phase + t * 0.18) % 1;
-          can.position.lerpVectors(bgMoon.position, catcherGroup.position, Math.pow(u, 0.85));
+          can.position.lerpVectors(moonCanisterOrigin, catcherGroup.position, Math.pow(u, 0.85));
           can.lookAt(catcherGroup.position);
           can.rotateX(Math.PI / 2);
         });
@@ -2817,6 +3285,28 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
   cargoShuttle.rotation.y = 0.35;
   stage.add(cargoShuttle);
 
+  // Pad 2 (Phase 4): Wide-stance 600 t Saddlebag Flatbed Lunar Lander + offloaded modular cargo cassettes on apron
+  const saddlebagPadGroup = new THREE.Group();
+  const saddlebagPad2 = createSaddlebagLander(mats, { loaded: true, legsDeployed: true, scale: 0.90 });
+  saddlebagPad2.position.set(14.5, 1.06, 10.5);
+  saddlebagPad2.rotation.y = 0.42;
+  saddlebagPadGroup.add(saddlebagPad2);
+
+  [
+    { x: 6.4, z: 12.2, ry: 0.25, skin: 0 },
+    { x: 8.1, z: 14.3, ry: -0.18, skin: 2 },
+  ].forEach((c) => {
+    const skid = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.14, 1.15), mats.steelDark);
+    skid.position.set(c.x, 0.08, c.z);
+    skid.rotation.y = c.ry;
+    const pod = createCargoCassette(mats, 1.52, 0.98, 0.96, c.skin, true);
+    pod.position.set(c.x, 0.64, c.z);
+    pod.rotation.y = c.ry;
+    saddlebagPadGroup.add(skid, pod);
+  });
+  saddlebagPadGroup.visible = false;
+  stage.add(saddlebagPadGroup);
+
   // ---- ANIMATED AUTONOMOUS CRYOGENIC TANKER ROVER ----
   const rover = new THREE.Group();
   const rChassis = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.35, 1.1), mats.steelDark);
@@ -2908,19 +3398,22 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
     { pos: new THREE.Vector3(-10, 4.4, 1.5), text: 'Regolith-Shielded Tank Farm', sub: '0.5–1.0 m overburden · LOX & methane', color: '#38bdf8', phaseMin: 2 },
     { pos: new THREE.Vector3(-9.5, 2.9, 8.8), text: 'Crew Return Reserve', sub: 'Isolated multi-mission safety tank', color: '#10b981', phaseMin: 2 },
     { pos: new THREE.Vector3(-8.5, 5.2, -12), text: 'ISRU Oxygen Plant (Open Trade)', sub: '~86 t LOX / 100 t landed · Local ascent', color: '#e2e8f0', phaseMin: 2, phaseMax: 2 },
-    { pos: new THREE.Vector3(-8.5, 5.4, -12), text: 'Expanded ISRU Oxygen Plant', sub: '~415 t LOX / 100 t landed · Feeds EML1 export', color: '#e2e8f0', phaseMin: 3, phaseMax: 3 },
-    { pos: new THREE.Vector3(-8.5, 5.4, -12), text: 'ISRU Oxygen Plant (Open Trade)', sub: '~195 t LOX / 100 t landed · Mass driver (−53%)', color: '#e2e8f0', phaseMin: 4 },
+    { pos: new THREE.Vector3(-8.5, 5.4, -12), text: 'Expanded ISRU Oxygen Plant', sub: '~415 t LOX / 100 t landed · Feeds EML1 shuttle', color: '#e2e8f0', phaseMin: 3, phaseMax: 3, massDriver: false },
+    { pos: new THREE.Vector3(-8.5, 5.4, -12), text: 'ISRU Oxygen Plant (Open Trade)', sub: '~192 t LOX / 100 t landed · Mass driver (−54%)', color: '#e2e8f0', phaseMin: 3, phaseMax: 3, massDriver: true },
+    { pos: new THREE.Vector3(-8.5, 5.4, -12), text: 'Expanded ISRU Oxygen Plant', sub: '~301 t LOX / 100 t landed · Batching (−27%)', color: '#e2e8f0', phaseMin: 4, massDriver: false },
+    { pos: new THREE.Vector3(-8.5, 5.4, -12), text: 'ISRU Oxygen Plant (Open Trade)', sub: '~131 t LOX / 100 t landed · Batch + MD (−68%)', color: '#e2e8f0', phaseMin: 4, massDriver: true },
     { pos: new THREE.Vector3(-10.5, 1.4, 15.6), text: 'Lunar-Night Backup Power', sub: 'Fuel cell / turbine · 23 t vs 142 t batteries', color: '#10b981', phaseMin: 2 },
     { pos: new THREE.Vector3(-7.6, -0.2, 27.6), text: 'Buried Starship V4 Habitat', sub: '70 m × 9 m · Full hull pressurized · Press C cutaway', color: '#fde68a', phaseMin: 3, phaseMax: 3 },
     { pos: new THREE.Vector3(-7.4, -0.2, 33.8), text: 'Twin Buried Starship V4 Habitats', sub: '2× 70 m × 9 m · Tunnel-linked · Press C cutaway', color: '#fde68a', phaseMin: 4 },
     { pos: new THREE.Vector3(1.5, 4.2, 0), text: 'Plume Blast Berm', sub: 'Protects depot from landing ejecta', color: '#cbd5e1', phaseMin: 2 },
 
-    // Landed vehicles per phase
+    // Landed vehicles per phase & mass-driver mode
     { pos: new THREE.Vector3(14.5, 13.8, 10.5), text: 'V4 Cargo Starship (Pad 2)', sub: 'Direct LEO ↔ Pole · Refuels ISRU LOX', color: '#f59e0b', phaseMin: 2, phaseMax: 2 },
-    { pos: new THREE.Vector3(14.5, 13.8, -7.5), text: 'V4 LOX Export Shuttle (Pad 1)', sub: '6 Vacuum engines · Lifts ~1,050 t LOX to EML1', color: '#38bdf8', phaseMin: 3, phaseMax: 3 },
-    { pos: new THREE.Vector3(14.5, 13.8, -7.5), text: 'V4 Methane / Utility Shuttle (Pad 1)', sub: '6 Vacuum engines · Mass driver handles LOX', color: '#38bdf8', phaseMin: 4 },
-    { pos: new THREE.Vector3(14.5, 13.8, 10.5), text: 'V4 Cargo / Crew Shuttle (Pad 2)', sub: 'EML1 ↔ Pole · Heat shields stay in orbit', color: '#22c55e', phaseMin: 3 },
-    { pos: new THREE.Vector3(0, 10.8, -30), text: 'Electromagnetic Mass Driver', sub: 'Phase 4 · 2.35 km/s · 1.5 kWh/kg', color: '#7dd3fc', phaseMin: 4 },
+    { pos: new THREE.Vector3(14.5, 13.8, -7.5), text: 'V4 LOX Export Shuttle (Pad 1)', sub: '6 Vacuum engines · Lifts ~1,050 t LOX to EML1', color: '#38bdf8', phaseMin: 3, massDriver: false },
+    { pos: new THREE.Vector3(14.5, 13.8, -7.5), text: 'V4 Crew / Utility Shuttle (Pad 1)', sub: '6 Vacuum engines · Mass driver handles LOX', color: '#38bdf8', phaseMin: 3, massDriver: true },
+    { pos: new THREE.Vector3(14.5, 13.8, 10.5), text: 'V4 Cargo / Crew Shuttle (Pad 2)', sub: 'EML1 ↔ Pole · 200 t · Heat shields stay in orbit', color: '#22c55e', phaseMin: 3, phaseMax: 3 },
+    { pos: new THREE.Vector3(21.5, 4.2, 13.5), text: '600 t Saddlebag Lander (Pad 2)', sub: '2 sorties / batch · Low-CG pods · Roll-off cargo', color: '#22c55e', phaseMin: 4 },
+    { pos: new THREE.Vector3(0, 10.8, -30), text: 'Electromagnetic Mass Driver', sub: '2.8–5.6 km · 2.35 km/s · 1.5 kWh/kg', color: '#7dd3fc', phaseMin: 3, massDriver: true },
   ];
 
   stage.userData = {
@@ -2933,23 +3426,24 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
       starshipHab.userData.setCutaway(on);
       starshipHab2.userData.setCutaway(on);
     },
-    setPhase: (phase) => {
+    setPhase: (phase, massDriverOn = false) => {
       const isP1 = phase === 1;
       const hasDepot = phase >= 2;
       const hasEml1 = phase >= 3;
-      const hasMD = phase >= 4;
+      const isP4 = phase >= 4;
+      const hasMD = hasEml1 && !!massDriverOn;
 
       p1OutpostGroup.visible = isP1;
       depotGroup.visible = hasDepot;
       isru.visible = hasDepot;
       isruExpand.visible = hasEml1;
       starshipHab.visible = hasEml1;
-      starshipHab2.visible = hasMD;
-      habLinkTunnel.visible = hasMD;
+      starshipHab2.visible = isP4;
+      habLinkTunnel.visible = isP4;
       astroP1.visible = isP1;
       astroP2.visible = hasDepot;
       astroP3.visible = hasEml1;
-      astroP4.visible = hasMD;
+      astroP4.visible = isP4;
       powerHub.visible = hasDepot;
       berm.visible = hasDepot;
       pad2Group.visible = hasDepot;
@@ -2958,11 +3452,12 @@ export function createHeroSurfaceStage(tex, mats, sunDir) {
       pipesP3.visible = hasEml1;
       rover.visible = hasDepot;
 
-      // Vehicles: black-tiled Earth Starship V4 on raw surface (P1) & Pad 2 (P2); tile-less V4 shuttles in P3–P4!
+      // Vehicles: black-tiled Earth Starship V4 (P1–P2); tile-less V4 shuttles (P3); 600 t Saddlebag Lander on Pad 2 (P4)
       directShip.visible = phase <= 2;
       directShip.position.y = isP1 ? 0.76 : 1.00;
       lunarShuttle.visible = hasEml1;
-      cargoShuttle.visible = hasEml1;
+      cargoShuttle.visible = phase === 3;
+      saddlebagPadGroup.visible = isP4;
       massDriver.visible = hasMD;
     },
     update: (dt, t) => {
