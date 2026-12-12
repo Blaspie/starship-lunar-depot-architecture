@@ -20,7 +20,7 @@
   <meta name="twitter:description" content="Interactive 3D Three.js model of a 4-phase Starship V4 cislunar propellant depot network across LEO, EML1, and the Lunar South Pole." />
   <meta name="twitter:image" content="https://blaspie.github.io/starship-lunar-depot-architecture/assets/og_preview.jpg" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2302040a' stroke='%2338bdf8' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2338bdf8'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./style.css?v=10" />
+  <link rel="stylesheet" href="./style.css?v=11" />
 </head>
 <body>
   <div id="canvas-wrap">
@@ -35,6 +35,7 @@
     <div class="loader-ring"></div>
     <div class="loader-title">CISLUNAR PROPELLANT ARCHITECTURE</div>
     <div class="loader-sub">Synthesizing planetary textures &amp; 3D depot stages…</div>
+    <button id="loader-retry" class="loader-retry" type="button" hidden>Retry Loading</button>
   </div>
 
   <!-- Top Header Bar -->
@@ -61,7 +62,7 @@
 
     <div class="top-actions">
       <a class="icon-btn paper-link" href="./assets/Starship_Lunar_Depot_Architecture.pdf" target="_blank" rel="noopener" title="Read full architecture specification (PDF)">Paper <span class="pdf-tag">PDF</span></a>
-      <button id="btn-hud-toggle" class="icon-btn" title="Hide/Show Inspector (H)">Inspector</button>
+      <button id="btn-hud-toggle" class="icon-btn" type="button" aria-controls="inspector" aria-expanded="true" title="Hide/Show Inspector (H)">Inspector</button>
     </div>
   </header>
 
@@ -88,6 +89,7 @@
     <span class="leg-item"><i style="background:#22c55e"></i>Cargo / Reserve</span>
     <span class="leg-item"><i style="background:#94a3b8"></i>Empty Return</span>
     <span class="leg-item"><i style="background:#ef4444"></i>Mars Departure</span>
+    <span id="legend-scale-note" class="leg-note" hidden>Arcs &amp; ships enlarged</span>
   </div>
 
   <!-- Right Collapsible Inspector Drawer -->
@@ -103,6 +105,11 @@
 
     <div class="section-heading">ENGINEERING HIGHLIGHTS</div>
     <ul id="view-highlights" class="highlights-list"></ul>
+
+    <div id="routes-section" class="routes-section">
+      <div class="section-heading">ACTIVE ROUTES &amp; CADENCES</div>
+      <div id="routes-list" class="routes-list" role="list"></div>
+    </div>
 
     <div class="section-heading">VISUALIZATION OVERLAYS</div>
     <div class="toggles-grid">
@@ -135,7 +142,7 @@
     </div>
 
     <div class="kbd-hint">
-      Hover routes · Keys <b>1–6</b> views · <b>M</b> mass driver · <b>C</b> cutaway · <b>G</b> gravity · <b>B</b> bloom · <b>Space</b> pause
+      Hover or tap routes · Keys <b>1–6</b> views · <b>M</b> mass driver · <b>C</b> cutaway · <b>G</b> gravity · <b>B</b> bloom · <b>Space</b> pause
     </div>
 
     <div class="attr-credit">
@@ -155,26 +162,51 @@
 
   <script>
     (function () {
-      function showBootError(msg) {
+      function showBootError(msg, detail) {
         var loader = document.getElementById('loader');
         if (!loader || loader.classList.contains('done')) return;
+        loader.classList.add('has-error');
         var ring = loader.querySelector('.loader-ring');
-        if (ring) ring.style.borderTopColor = '#ef4444';
+        if (ring) {
+          ring.style.borderTopColor = '#ef4444';
+          ring.style.animation = 'none';
+        }
         var sub = loader.querySelector('.loader-sub');
         if (sub) {
           sub.style.color = '#fca5a5';
-          sub.textContent = 'Startup error: ' + msg + ' — try a hard reload (Ctrl+Shift+R).';
+          var text = 'Startup error: ' + (msg || 'Failed to load application module');
+          if (detail && detail !== msg) text += ' (' + detail + ')';
+          sub.textContent = text;
+        }
+        var retry = document.getElementById('loader-retry');
+        if (retry) {
+          retry.hidden = false;
+          retry.onclick = function () { window.location.reload(); };
         }
       }
+      window.__showBootError = showBootError;
       window.addEventListener('error', function (e) {
+        if (e && e.target && e.target.tagName === 'SCRIPT') {
+          var src = e.target.getAttribute('src') || 'script module';
+          showBootError('Failed to load ' + src);
+          return;
+        }
         showBootError((e && e.message) || 'Failed to load script module');
-      });
+      }, true);
       window.addEventListener('unhandledrejection', function (e) {
         var r = e && e.reason;
         showBootError((r && r.message) || String(r || 'Initialization failed'));
       });
     })();
   </script>
-  <script type="module" src="./js/main.js?v=10"></script>
+  <script type="module">
+    const entry = './js/main.js?v=11';
+    import(entry).catch((err) => {
+      const detail = err && err.message ? err.message : String(err || entry);
+      if (typeof window.__showBootError === 'function') {
+        window.__showBootError('Failed to load 3D visualization module (' + entry + ')', detail);
+      }
+    });
+  </script>
 </body>
 </html>

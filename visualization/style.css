@@ -13,6 +13,8 @@
   --rose: #f43f5e;
   --font-sans: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
   --font-mono: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+  --hud-top: 66px;
+  --legend-bottom: 18px;
 }
 
 * {
@@ -100,6 +102,35 @@ html, body {
 .loader-sub {
   font-size: 12px;
   color: var(--muted);
+  max-width: 440px;
+  text-align: center;
+  padding: 0 16px;
+}
+
+.loader-retry {
+  margin-top: 6px;
+  padding: 8px 16px;
+  border-radius: 9px;
+  border: 1px solid var(--border-hi);
+  background: rgba(56, 189, 248, 0.16);
+  color: #e0f2fe;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.loader-retry:hover {
+  background: rgba(56, 189, 248, 0.28);
+  border-color: rgba(125, 211, 252, 0.85);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
 }
 
 /* Frosted Aerospace Glass */
@@ -338,7 +369,7 @@ html, body {
 /* Phase Context Card (Top-Left) */
 #phase-card {
   position: fixed;
-  top: 66px;
+  top: var(--hud-top);
   left: 16px;
   width: 306px;
   padding: 9px 12px;
@@ -443,14 +474,28 @@ html, body {
 /* Color Legend (Bottom-Left) */
 #legend-bar {
   position: fixed;
-  bottom: 18px;
+  bottom: var(--legend-bottom);
   left: 16px;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
   padding: 7px 12px;
   border-radius: 10px;
   z-index: 15;
+}
+
+.leg-note {
+  font-family: var(--font-mono);
+  font-size: 9.2px;
+  color: #7dd3fc;
+  padding-left: 8px;
+  border-left: 1px solid rgba(148, 163, 184, 0.25);
+  white-space: nowrap;
+}
+
+.leg-note[hidden] {
+  display: none;
 }
 
 .leg-item {
@@ -471,7 +516,7 @@ html, body {
 /* Right Inspector Drawer */
 #inspector {
   position: fixed;
-  top: 66px;
+  top: var(--hud-top);
   right: 14px;
   bottom: 66px;
   width: 296px;
@@ -616,6 +661,83 @@ html, body {
 .highlights-list li.emerald::before { background: var(--emerald); }
 .highlights-list li.violet::before { background: var(--violet); }
 .highlights-list li.rose::before { background: var(--rose); }
+
+/* Keyboard-accessible Active Routes List */
+.routes-section[hidden] {
+  display: none;
+}
+
+.routes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 136px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.routes-list::-webkit-scrollbar {
+  width: 3px;
+}
+
+.routes-list::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.24);
+  border-radius: 3px;
+}
+
+.route-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(15, 23, 42, 0.52);
+  color: #cbd5e1;
+  font-family: var(--font-sans);
+  font-size: 9.8px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.route-item:hover,
+.route-item:focus-visible,
+.route-item.active {
+  color: #f8fafc;
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.route-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.route-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.route-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.route-cad {
+  font-family: var(--font-mono);
+  font-size: 8.8px;
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 
 /* Toggle Buttons */
 .toggles-grid {
@@ -949,10 +1071,8 @@ html, body {
   color: #c2d0e0;
 }
 
-@media (max-width: 1460px) {
+@media (max-width: 1720px) {
   #legend-bar {
-    bottom: 62px;
-    left: 16px;
     gap: 8px;
     padding: 5px 10px;
   }
@@ -961,7 +1081,7 @@ html, body {
 
 @media (max-width: 1120px) {
   #phase-card {
-    top: 66px;
+    top: var(--hud-top);
     left: 14px;
     width: 248px;
     padding: 8px 10px;
@@ -978,7 +1098,7 @@ html, body {
   #top-bar {
     flex-wrap: wrap;
     gap: 6px;
-    padding: 10px 10px 0;
+    padding: 0;
   }
   .brand {
     padding: 6px 10px;
@@ -1012,7 +1132,7 @@ html, body {
     font-size: 10.5px;
   }
   #inspector {
-    top: 96px;
+    top: var(--hud-top);
     right: 10px;
     bottom: 62px;
     width: min(300px, calc(100vw - 20px));

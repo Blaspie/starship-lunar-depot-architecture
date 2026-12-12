@@ -106,6 +106,8 @@ export function createEarthMaterial(dayTex, nightTex, specTex, normalTex, cloudT
 
         vec3 col = mix(nightSide, daySide, dayFactor) + atmoTint + termTint;
         gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -161,6 +163,8 @@ export function createCloudMaterial(cloudTex, sunDir, opacity = 0.82) {
 
         // Hide dark-side clouds partially so city lights glow sharply
         gl_FragColor = vec4(cloudCol, alpha * (0.28 + 0.72 * lit));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
     transparent: true,
@@ -256,6 +260,8 @@ export function createMoonMaterial(colorTex, bumpTex, sunDir, { earthshine = 0.0
         vec3 darkSide = albedo * vec3(0.76, 0.86, 1.0) * uEarthshine * (0.45 + 0.55 * max(dot(N, normalize(-L + vec3(0.0, 0.2, 0.3))), 0.0));
 
         gl_FragColor = vec4(sunlit + darkSide, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -292,6 +298,8 @@ export function createAtmosphereMaterial(sunDir, color = new THREE.Color(0x3b8bf
         float sunSide = smoothstep(-0.35, 0.45, dot(N, normalize(uSunDir)));
         float alpha = rim * (0.14 + 0.86 * sunSide) * uIntensity;
         gl_FragColor = vec4(uColor * (0.85 + 0.35 * sunSide), clamp(alpha, 0.0, 0.92));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
     side: THREE.BackSide,
@@ -326,6 +334,8 @@ export function createFlowArcMaterial(colorHex, baseAlpha = 0.46) {
         vec3 col = mix(uColor * 0.88, uColor * 1.32 + vec3(0.08), uHover);
         float alpha = clamp(uBaseAlpha, 0.0, 0.98) * edgeFade;
         gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
     transparent: true,
@@ -403,6 +413,8 @@ export function createMethanePlumeMaterial({ isCore = false, seed = 0.0 } = {}) 
 
         if (alpha <= 0.004) discard;
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.98));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
     transparent: true,
@@ -444,6 +456,8 @@ export function createPlasmaMaterial() {
         vec3 col = mix(vec3(1.0, 0.32, 0.05), vec3(1.0, 0.92, 0.72), core);
         float fade = smoothstep(0.0, 0.65, vUv.y);
         gl_FragColor = vec4(col * 1.8 * flicker, fade * uIntensity * 0.85);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
     transparent: true,
@@ -529,6 +543,8 @@ export function createGravityPotentialMaterial(saddlePot, potMin, potMax, maxRad
 
         float alpha = (0.075 + depth * 0.14 + grid * 0.065 + contour * 0.24 + saddleLine * 0.45) * edgeFade;
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.82));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
     transparent: true,

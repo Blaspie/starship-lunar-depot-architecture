@@ -123,7 +123,7 @@ export const ROUTE_INFO = {
     title: 'Earth → LEO Depot (Cargo Launch)',
     color: '#22c55e',
     pills: ['Δv ~9.2 km/s', '~200 t cargo', 'Refuels at LEO'],
-    desc: 'Loaded lunar Starship V4 cargo ship launches from Earth with ~200 t payload and docks at LEO Depot A to load ~545 t methalox before departing via powered lunar flyby to EML1 (or ~1,644 t in Phase 2 direct mode).',
+    desc: 'Loaded lunar Starship V4 cargo ship launches from Earth with ~200 t payload and docks at LEO Depot A to load ~545 t methalox before departing via powered lunar flyby to EML1.',
   },
   earth_tanker_ret: {
     tag: 'EARTH RETURN · EMPTY TANKER',
@@ -241,8 +241,8 @@ export const ROUTE_INFO = {
     tag: 'PHASE 2 · EMPTY DIRECT RETURN',
     title: 'South Pole → Earth (Direct Return)',
     color: '#94a3b8',
-    pills: ['Δv ~2.80 km/s', '3–4 days', '~157–179 t prop'],
-    desc: 'Phase 2 direct return after unloading cargo at the Lunar South Pole: refuels locally produced ISRU LOX plus surface-buffered methane and reenters directly at Earth.',
+    pills: ['Δv ~2.80 km/s', '~221 t loaded', '196 t burn + 25 t res.'],
+    desc: 'Phase 2 direct return after unloading 200 t cargo at the Lunar South Pole: loads ~221 t methalox (~172 t local ISRU LOX + ~49 t methane) for a 150 t dry Starship V4 — burning ~196 t for trans-Earth injection while retaining ~25 t for atmospheric entry and tower landing.',
   },
   p2_ch4_direct: {
     tag: 'PHASE 2 ONLY · INTERIM SUPPLY',
@@ -262,8 +262,8 @@ export const ROUTE_INFO = {
     tag: 'ORBITAL NODE · LAGRANGE HUB',
     title: 'EML1 Orbit (Specific Family Open)',
     color: '#38bdf8',
-    pills: ['~58,000 km alt.', '10–30 m/s/yr keep', '<0.1% sky view'],
-    desc: 'Thermally quiet orbit near the Earth–Moon L1 saddle (exact family—e.g. small-to-medium Lissajous vs. Halo—kept open; near-L1 mission delta-v differences are modest). Anytime low-penalty access to the Lunar South Pole.',
+    pills: ['~58,000 km lunar ctr.', '10–30 m/s/yr keep', '<0.1% sky view'],
+    desc: 'Thermally quiet orbit near the Earth–Moon L1 saddle (~58,000 km from lunar center; ~56,260 km surface altitude; exact family—e.g. small-to-medium Lissajous vs. Halo—kept open). Anytime low-penalty access to the Lunar South Pole.',
   },
   mars_direct: {
     tag: 'INTERPLANETARY · MARS ESCAPE',
@@ -278,6 +278,42 @@ export function getRouteInfo(key, phase, massDriver = false) {
   const base = ROUTE_INFO[key];
   if (!base) return null;
   const md = isMassDriverActive(phase, massDriver);
+  if (phase === 1) {
+    if (key === 'earth_tanker_up') {
+      return {
+        ...base,
+        title: 'Earth → Initial LEO Depot (Methalox Tankers)',
+        desc: 'Rapidly reusable Starship V4 Super Heavy (33 engines) + 9-engine V4 Tanker flights (~70 m tall) delivering ~200 t combined methalox to the initial 350–420 km LEO Depot (Depot A, ~3,000 t) to stage NASA Artemis missions.',
+      };
+    }
+    if (key === 'earth_tanker_ret') {
+      return {
+        ...base,
+        title: 'Initial LEO Depot → Earth (Tanker Return)',
+        desc: 'After transferring propellant into the initial LEO Depot (Depot A), the empty Earth tanker performs a small deorbit burn, reenters, and returns to the launch pad for rapid turnaround reuse.',
+      };
+    }
+    if (key === 'earth_cargo_up') {
+      return {
+        ...base,
+        tag: 'PHASE 1 · PRE-ISRU CARGO LAUNCH',
+        title: 'Earth → LEO Depot A (Artemis Cargo)',
+        pills: ['Δv ~9.2 km/s', '~200 t cargo', 'To temp. ellipse'],
+        desc: 'Loaded lunar Starship V4 cargo ship launches from Earth with ~200 t payload, refuels at the initial LEO Depot (Depot A), and boosts into the temporary ~281 × 34,500 km final tanking orbit for top-off prior to lunar landing (~2,534–2,718 t total LEO propellant; no EML1 or lunar ISRU yet).',
+      };
+    }
+  }
+  if (phase === 2) {
+    if (key === 'earth_cargo_up') {
+      return {
+        ...base,
+        tag: 'PHASE 2 · DIRECT LUNAR CARGO LAUNCH',
+        title: 'Earth → LEO Depot A (Direct Cargo)',
+        pills: ['Δv ~9.2 km/s', '~200 t cargo', '~1,644 t LEO prop'],
+        desc: 'Loaded lunar Starship V4 cargo ship launches from Earth with ~200 t payload and docks at LEO Depot A to load ~1,644 t methalox (including ~49 t self-carried return methane, or ~1,401 t if paired with surface methane tankers) for direct Lunar South Pole flight—retiring temporary elliptical staging.',
+      };
+    }
+  }
   if (phase === 4) {
     if (key === 'earth_cargo_up') {
       return {
@@ -300,10 +336,12 @@ export function getRouteInfo(key, phase, massDriver = false) {
     if (key === 'cargo_eml1_pole') {
       return {
         ...base,
-        tag: 'PHASE 4 · SADDLEBAG FLATBED LANDER',
+        tag: md ? 'PHASE 4 · SADDLEBAG LANDER (INCL. ASCENT CH₄)' : 'PHASE 4 · SADDLEBAG FLATBED LANDER',
         title: 'EML1 → South Pole (600 t Batched Descent)',
-        pills: ['600 t (2× / batch)', '745 t descent prop', 'Wide-stance barge'],
-        desc: 'Dedicated tile-less, fairing-less Saddlebag Flatbed Lander (~130 t dry, 6 Raptor Vacuum engines, 6.9 starting lunar TWR) transfers three 200 t pallet sets clamped low around its waist for stability and ground-level roll-off. Two 600 t sorties unload each 1,200 t tug shipment.',
+        pills: ['600 t (2× / batch)', '773 t fill (745 burn + 28 CH₄)', '758 t touchdown'],
+        desc: md
+          ? 'Dedicated tile-less Saddlebag Flatbed Lander (~130 t dry, 6 Raptor Vacuum engines) loads 773 t at EML1—burning 745 t for descent and touching down at 758 t (730 t dry+cargo + 28 t retained ascent methane). With the mass driver active, this covers 100% of surface methane demand with zero separate methane shuttles.'
+          : 'Dedicated tile-less, fairing-less Saddlebag Flatbed Lander (~130 t dry, 6 Raptor Vacuum engines, 6.9 starting lunar TWR) loads 773 t at EML1—burning 745 t for descent and touching down at 758 t (730 t dry+cargo + 28 t retained ascent methane) across two 600 t sorties per 1,200 t batch.',
       };
     }
     if (key === 'cargo_pole_eml1_ret') {
@@ -311,21 +349,44 @@ export function getRouteInfo(key, phase, massDriver = false) {
         ...base,
         tag: 'PHASE 4 · EMPTY FLATBED ASCENT',
         title: 'South Pole → EML1 (Empty 600 t Lander Return)',
-        pills: ['Δv ~2.55 km/s', '~100 t surface LOX', '~28 t ascent CH₄'],
-        desc: 'After rolling off 600 t of cargo pallets at Pad 2, the empty Saddlebag Flatbed Lander loads ~100 t of local ISRU LOX (paired with ~28 t methane brought down from EML1) and ascends back to EML1 for the next batch.',
+        pills: ['Δv ~2.55 km/s', '~100 t surface LOX', '~28 t retained CH₄'],
+        desc: 'After rolling off 600 t of cargo pallets at Pad 2, the empty Saddlebag Flatbed Lander loads ~100 t of local ISRU LOX (paired with its ~28 t retained methane brought down from EML1) and ascends back to EML1 for the next batch.',
       };
     }
   }
   if (key === 'ch4_down' && md) {
     return {
       ...base,
-      pills: ['Δv ~2.55 km/s', phase === 4 ? 'Rides w/ lander' : '~3.4 t LEO/t', 'Mass driver LOX'],
-      desc: phase === 4
-        ? 'With the mass driver active, chemical LOX export ends—surface methane demand shrinks to ~28 t per empty 600 t flatbed lander ascent, easily carried down inside the lander’s own 2,300 t tank on each cargo descent.'
-        : 'With the mass driver eliminating chemical LOX shuttle ascents, surface methane deliveries drop ~8×—only replenishing methane burned by returning cargo, crew, and utility shuttles.',
+      pills: ['Δv ~2.55 km/s', '~3.4 t LEO/t', 'Mass driver LOX'],
+      desc: 'With the mass driver eliminating chemical LOX shuttle ascents, surface methane deliveries drop ~8×—only replenishing methane burned by returning cargo, crew, and utility shuttles.',
     };
   }
   return base;
+}
+
+export function getActiveRouteKeys(phase, massDriver = false, isTrueScale = false) {
+  const md = isMassDriverActive(phase, massDriver);
+  const keys = [];
+  if (isTrueScale) {
+    keys.push('earth_leo_combined');
+  } else {
+    keys.push('earth_tanker_up', 'earth_cargo_up', 'earth_tanker_ret');
+  }
+  if (phase === 1) {
+    keys.push('p1_fto_orbit', 'p1_leo_fto', 'p1_fto_pole', 'p1_pole_earth_ret');
+  } else if (phase === 2) {
+    keys.push('direct_mode_a', 'p2_ch4_direct', 'cargo_return');
+  } else if (phase === 3) {
+    keys.push('eml1_halo', 'ch4_direct', 'aero_return', 'cargo_leo_eml1', 'cargo_eml1_pole', 'cargo_pole_eml1_ret', 'cargo_eml1_earth_ret');
+    if (md) keys.push('mass_driver', 'ch4_down');
+    else keys.push('lox_up', 'ch4_down');
+  } else {
+    keys.push('eml1_halo', 'ch4_direct', 'aero_return', 'cargo_leo_eml1', 'cargo_eml1_leo_ret', 'cargo_eml1_pole', 'cargo_pole_eml1_ret');
+    if (md) keys.push('mass_driver');
+    else keys.push('lox_up', 'ch4_down');
+  }
+  keys.push('mars_direct');
+  return keys;
 }
 
 export const VIEWS = {
@@ -336,7 +397,7 @@ export const VIEWS = {
     key: '1',
     badge: 'SYSTEM VIEW · SCHEMATIC SCALE',
     title: 'Three-Node Unified Methalox Network',
-    subtitle: 'LEO (350–420 km) · EML1 (~58,000 km lunar alt.) · Lunar South Pole',
+    subtitle: 'LEO (350–420 km) · EML1 (~58,000 km lunar center) · Lunar South Pole',
     description:
       'Co-locates normal-boiling-point liquid oxygen (~90.2 K) and liquid methane (~111 K) at every refueling node so no vehicle must cross a gravity well to pair propellants. Animated flight frequencies match exact Starship V4 departures per 200 t of landed cargo—hover any route for telemetry and cadence.',
     marsNote: 'Note: Mars missions depart directly from LEO Depot A (red escape arc, shown for visual reference only—excluded from all lunar launch counts and propellant math).',
@@ -399,7 +460,7 @@ export const VIEWS = {
       { k: 'Cooling Power (each)', v: '~32 kW · ~320 m² solar' },
     ],
     highlights: [
-      { color: 'cyan', text: 'Normal-boiling-point storage (90.2 K) cuts theoretical cryocooler power by ~41% vs. 70 K subcooling.' },
+      { color: 'cyan', text: 'Normal-boiling-point storage (90.2 K) vs. 70 K subcooling cuts ideal Carnot cryocooler input power by ~29% and ideal radiator area by ~22% (at a 300 K sink; subcooling to 70 K adds ~41% power and ~29% radiator area).' },
       { color: 'amber', text: 'Enable "Tank Cutaway" (C) to inspect anti-slosh baffles, pressurization bottles, and the double common bulkhead.' },
       { color: 'emerald', text: 'Depot A fuels EML1 cargo departures; Depot B stages bulk liquid methane bound for EML1.' },
     ],
@@ -411,7 +472,7 @@ export const VIEWS = {
     key: '4',
     badge: 'NODE 2 · EARTH–MOON L1 ORBIT (OPEN TRADE)',
     title: 'Paired EML1 Methalox Depot',
-    subtitle: '~58,000 km Lunar Alt. · Benign Thermal · Anytime Polar Access',
+    subtitle: '~58,000 km from Lunar Center · Benign Thermal · Anytime Polar Access',
     description:
       'Two stretched Starship depot modules joined parallel side-by-side across rigid cross-truss bridges in a non-rotating, three-axis-stabilized attitude—eliminating rotary cryogenic fluid seals, matching SpaceX side-by-side orbital refilling so gentle linear settling pools propellant aft in all tanks simultaneously, and keeping sunshields oriented toward the Sun.',
     specs: [
@@ -461,19 +522,19 @@ export const VIEWS = {
     title: 'True Earth–EML1–Moon Distance Ratio',
     subtitle: 'Earth–Moon: 384,400 km · EML1: 326,400 km (84.9% to Moon)',
     description:
-      'Shows true proportional spacing between Earth (radius 6,378 km), LEO (385 km = 0.06 Earth radii, hugging Earth’s limb via a single short purple link), the Moon (radius 1,737 km, 60.3 Earth radii away), and EML1 at 84.9% distance (~58,000 km lunar altitude). In Phase 1, the temporary final tanking orbit extends to 6.41 Earth radii (34,500 km apogee).',
-    marsNote: 'Note: Mars missions depart directly from LEO Depot A (red escape arc, shown for visual reference only—excluded from all lunar launch counts and propellant math).',
+      'Shows true proportional spacing between Earth (radius 6,378 km), LEO (385 km = 0.06 Earth radii, hugging Earth’s limb via a single short purple link), the Moon (radius 1,737 km, 60.3 Earth radii away), and EML1 at 84.9% distance (~58,000 km from lunar center; ~56,260 km above surface). In Phase 1, the temporary final tanking orbit extends to 6.41 Earth radii (34,500 km apogee). Vehicle markers and flyby/transfer arcs are visually enlarged and spread for legibility (actual flyby perilune is ~150–200 km).',
+    marsNote: 'Note: Planetary radii, Earth–EML1–Moon spacing, and LEO orbit radius are to true scale; spacecraft markers and trajectory curves are exaggerated for clarity. Mars arc is visual only.',
     specs: [
       { k: 'Earth–Moon Distance', v: '384,400 km (60.3 R⊕)' },
       { k: 'Earth–EML1 Distance', v: '326,400 km (51.2 R⊕)' },
-      { k: 'Moon–EML1 Altitude', v: '~58,000 km (33.4 R☾)' },
+      { k: 'Moon–EML1 Center Dist.', v: '~58,000 km (56,263 km alt.)' },
       { k: 'LEO Orbit Radius', v: '1.060 R⊕ (~385 km alt.)' },
       { k: 'P1 Temp. Apogee', v: '6.41 R⊕ (34,500 km)' },
-      { k: 'Sky View at EML1', v: '<0.1% of full sky' },
+      { k: 'Arcs / Ship Scale', v: 'Exaggerated for clarity' },
     ],
     highlights: [
-      { color: 'cyan', text: 'LEO orbit & depot position sit at true proportional altitude (1.060 R⊕); zoom into Earth to inspect closely.' },
-      { color: 'violet', text: 'Individual Earth ↔ LEO arcs collapse into one short purple methalox link at true scale.' },
+      { color: 'cyan', text: 'Both LEO depot markers sit strictly on the 1.060 R⊕ (~385 km) orbital ring; zoom into Earth to inspect closely.' },
+      { color: 'violet', text: 'Individual Earth ↔ LEO arcs collapse into one short purple link; flyby curves are spread for legibility (~150–200 km mission perilune).' },
       { color: 'amber', text: 'Switch to Phase 1 (P1) to see how far the temporary 34,500 km final tanking orbit reaches from Earth.' },
     ],
   },
@@ -582,7 +643,7 @@ export function getViewForPhase(viewId, phase, massDriver = false) {
         ...base,
         badge: 'NODE 1 · PHASE 2 · 350–420 KM · STARSHIP V4',
         highlights: [
-          { color: 'cyan', text: 'Normal-boiling-point storage (90.2 K) cuts theoretical cryocooler power by ~41% vs. 70 K subcooling.' },
+          { color: 'cyan', text: 'Normal-boiling-point storage (90.2 K) vs. 70 K subcooling cuts ideal Carnot cryocooler input power by ~29% and ideal radiator area by ~22% (at a 300 K sink; subcooling to 70 K adds ~41% power and ~29% radiator area).' },
           { color: 'amber', text: 'Depot B stages bulk liquid methane for interim direct LEO → South Pole V4 tankers (~7.9 t/t).' },
           { color: 'emerald', text: 'Depot A fuels direct South Pole cargo departures and Mars missions.' },
         ],
@@ -731,7 +792,7 @@ export function getViewForPhase(viewId, phase, massDriver = false) {
         badge: md ? 'NODE 3 · PHASE 4 · BATCHING + MASS DRIVER' : 'NODE 3 · PHASE 4 · HEAVY CARGO TERMINAL',
         specs: [
           { k: 'Pad 2 Vehicle', v: '600 t Saddlebag Lander' },
-          { k: 'Touchdown Mass', v: '730 t (130 t dry + 600 t)' },
+          { k: 'Touchdown Mass', v: '758 t (730 t dry+cargo + 28 t CH₄)' },
           { k: 'LOX Demand', v: md ? '~131 t / 100 t (−68% vs. P3)' : '~301 t / 100 t (−27% vs. P3)' },
           { k: 'LOX Export', v: md ? 'Mass Driver · 2.35 km/s' : 'Pad 1 Shuttle (~1,050 t up)' },
           { k: 'Crew Habitat', v: '2× Buried horizontal V4 hubs' },
@@ -836,7 +897,6 @@ export const ROUTE_CADENCE = {
     '3_off': { rate: 0.38, label: '0.38× (1 per 2.6 cargo)' },
     '3_on':  { rate: 0.05, label: '0.05× (1 per 19 cargo)' },
     '4_off': { rate: 0.29, label: '0.29× (1.73 / 1,200 t batch)' },
-    '4_on':  { rate: 0.03, label: 'Rides w/ lander (~28 t/sortie)' },
   },
   mass_driver: {
     '3_on':  { rate: 61.0, label: '~61 × 5 t canisters / 200 t (~307 t)' },

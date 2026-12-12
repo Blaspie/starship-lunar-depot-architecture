@@ -4,7 +4,7 @@ import { EffectComposer } from '../vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/postprocessing/OutputPass.js';
-import { VIEWS, getPhaseInfo, getRouteInfo, getViewForPhase, getRouteCadence, isMassDriverActive } from './data.js?v=10';
+import { VIEWS, getPhaseInfo, getRouteInfo, getActiveRouteKeys, getViewForPhase, getRouteCadence, isMassDriverActive } from './data.js?v=11';
 import {
   loadPlanetTextures,
   createStainlessTextures,
@@ -15,7 +15,7 @@ import {
   createLandingPadTexture,
   createRegolithTexture,
   createMLITexture,
-} from './textures.js?v=10';
+} from './textures.js?v=11';
 import {
   createEarthMaterial,
   createCloudMaterial,
@@ -23,7 +23,7 @@ import {
   createAtmosphereMaterial,
   createFlowArcMaterial,
   createGravityPotentialMaterial,
-} from './shaders.js?v=10';
+} from './shaders.js?v=11';
 import {
   createMaterialLibrary,
   createStarshipVehicle,
@@ -35,8 +35,8 @@ import {
   createHeroLEOStage,
   createHeroEML1Stage,
   createHeroSurfaceStage,
-} from './models.js?v=10';
-import { createHeroStarbaseLAStage } from './starbase_la.js?v=10';
+} from './models.js?v=11';
+import { createHeroStarbaseLAStage } from './starbase_la.js?v=11';
 
 // =========================================================================
 // INITIALIZATION & RENDERER
@@ -1108,20 +1108,20 @@ function buildCislunarStage(tex, mats) {
     gravityGroup.add(ftoPinGroup);
     dynamicGroup.add(gravityGroup);
 
-    const leoLabelY = isTrueScale ? 5.2 : -eR * 1.32;
+    const leoLabelY = isTrueScale ? -6.2 : -eR * 1.32;
     const labels = [
       { pos: new THREE.Vector3(leoNodePt.x - (isTrueScale ? 0 : 1.0), leoLabelY, leoNodePt.z), text: 'LEO Depot', sub: '~3,000 t V4 · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo', phaseMax: 1 },
       { pos: new THREE.Vector3(leoNodePt.x + (isTrueScale ? 0 : 0.4), leoLabelY, leoNodePt.z), text: 'Dual LEO Depots', sub: '~5,250 t V4 (~7,220 m³) · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo', phaseMin: 2 },
       { pos: new THREE.Vector3(ftoNodePt.x, ftoNodePt.y + (isTrueScale ? 5.8 : 4.2), ftoNodePt.z), text: 'Temp. Final Tanking Orbit', sub: '~281 × 34,500 km · Phase 1 only', color: '#c084fc', phaseMax: 1 },
-      { pos: new THREE.Vector3(eml1X - (isTrueScale ? 2.4 : 2.8), yLeOut + (isTrueScale ? 3.2 : 2.1), 0), text: 'EML1 Methalox Depot', sub: '~58,000 km lunar alt. · Click to inspect', color: '#38bdf8', clickView: 'eml1', phaseMin: 3 },
-      { pos: new THREE.Vector3(mX + mR * (isTrueScale ? 5.4 : 2.15), mR * (isTrueScale ? 5.8 : 2.75), 0), text: 'Powered Lunar Flyby', sub: '~150–200 km perilune Oberth · −0.30 km/s', color: '#f59e0b', phaseMin: 3 },
+      { pos: new THREE.Vector3(eml1X - (isTrueScale ? 2.4 : 2.8), yLeOut + (isTrueScale ? 3.2 : 2.1), 0), text: 'EML1 Methalox Depot', sub: '~58,000 km lunar center · Click to inspect', color: '#38bdf8', clickView: 'eml1', phaseMin: 3 },
+      { pos: new THREE.Vector3(mX + mR * (isTrueScale ? 5.4 : 2.15), mR * (isTrueScale ? 5.8 : 2.75), 0), text: 'Powered Lunar Flyby', sub: isTrueScale ? '~150–200 km perilune · Arcs enlarged' : '~150–200 km perilune Oberth · −0.30 km/s', color: '#f59e0b', phaseMin: 3 },
       { pos: new THREE.Vector3(mX, -mR * (isTrueScale ? 7.8 : 3.45), 0), text: 'Lunar South Pole', sub: 'Artemis landing site · No ISRU yet', color: '#22c55e', clickView: 'surface', phaseMax: 1 },
       { pos: new THREE.Vector3(mX, -mR * (isTrueScale ? 7.8 : 3.45), 0), text: 'Lunar South Pole Depot', sub: '~89°S sunlit rim · Click to inspect', color: '#10b981', clickView: 'surface', phaseMin: 2 },
       { pos: new THREE.Vector3(marsTipPt.x, marsTipPt.y + (isTrueScale ? 3.2 : 1.8), marsTipPt.z), text: 'To Mars (Direct from LEO) ↗', sub: '~853–941 t V4 prop · Earth Oberth burn', color: '#ef4444' },
     ];
 
     geomState = {
-      eX, mX, eR, mR, eml1X, leoR, isTrueScale,
+      eX, mX, eR, mR, eml1X, leoR, leoScale, leoInc, isTrueScale,
       leoRingGroup, leoRingB, p1FtoGroup, ftoLineMat, ftoPinGroup, haloGroup, haloLineMat, flowsGroup, gravityGroup, gravityMat,
       arcEarthTankerUp, arcEarthCargoUp, arcEarthTankerRet, arcEarthLeoTrue, arcEarthLeoTrueMat,
       arcP1LeoFto, arcP1FtoPole, arcP1PoleEarthRet,
@@ -1253,12 +1253,22 @@ function buildCislunarStage(tex, mats) {
       const isDualLeo = p >= 2;
       leoMarkerB.visible = isDualLeo;
       if (isTrue) {
-        // Tangent lead-trail formation strictly on the 385 km ring (zero Earth/cloud clipping!)
-        leoMarkerA.position.set(0, 0, isDualLeo ? 0.96 : 0);
-        leoMarkerB.position.set(0, 0, -0.96);
+        // Place both LEO miniatures strictly on the exact 1.0604 R_earth (~385.2 km) inclined circular ring
+        const dAng = isDualLeo ? 0.088 : 0.0;
+        const placeOnLeoRing = (marker, a) => {
+          const lx = ((Math.cos(a) - 1) * geomState.leoR) / geomState.leoScale;
+          const ly = (Math.sin(a) * geomState.leoR * Math.sin(geomState.leoInc)) / geomState.leoScale;
+          const lz = (Math.sin(a) * geomState.leoR * Math.cos(geomState.leoInc)) / geomState.leoScale;
+          marker.position.set(lx, ly, lz);
+          marker.rotation.set(0, Math.PI / 2 - a, 0);
+        };
+        placeOnLeoRing(leoMarkerA, dAng);
+        placeOnLeoRing(leoMarkerB, -dAng);
       } else {
         leoMarkerA.position.set(0, isDualLeo ? 0.06 : 0, isDualLeo ? 0.44 : 0);
         leoMarkerB.position.set(0, -0.06, -0.44);
+        leoMarkerA.rotation.set(0, 0, 0);
+        leoMarkerB.rotation.set(0, 0, 0);
       }
       eml1Marker.visible = p >= 3;
       eml1Mini.catcherGroup.visible = md;
@@ -1302,7 +1312,7 @@ function buildCislunarStage(tex, mats) {
       geomState.arcCargoEml1Earth.visible = p === 3;
       geomState.arcCargoEml1Leo.visible = isBatch;
       geomState.arcLoxUp.visible = p >= 3 && !md;
-      geomState.arcCh4Dn.visible = p >= 3;
+      geomState.arcCh4Dn.visible = p >= 3 && !(isBatch && md);
       geomState.arcMD.visible = md;
       geomState.arcMarsDep.visible = true;
 
@@ -1334,7 +1344,7 @@ function buildCislunarStage(tex, mats) {
       cfg('batch_lander_dn',      isBatch, 'cargo_eml1_pole');
       cfg('batch_lander_up',      isBatch, 'cargo_pole_eml1_ret');
       cfg('lox_up',               p >= 3 && !md);
-      cfg('ch4_down',             p >= 3);
+      cfg('ch4_down',             p >= 3 && !(isBatch && md));
       cfg('mars_direct',          true);
 
       // Subtle steady line-opacity hierarchy reflecting per-phase traffic (zero moving curve pulses)
@@ -1478,15 +1488,109 @@ async function bootstrap() {
   }
 
   const CAMERA_PRESETS = {
-    cislunar:    { pos: [0, 19, 70],     target: [0, 0, 0],         minD: 2.8, maxD: 240 },
-    starbase_la: { pos: [-16, 46, 102],  target: [-8, 0.5, -6],     minD: 5.0, maxD: 210 },
-    truescale:   { pos: [0, 52, 168],    target: [0, 0, 0],         minD: 2.0, maxD: 420 },
-    leo:         { pos: [10, 15.5, 31],  target: [-0.8, 0.9, 0.6],  minD: 5,   maxD: 95  },
-    eml1:        { pos: [-6.5, 8.2, 31.0], target: [0.0, 0.4, 0.6], minD: 6,   maxD: 130 },
-    surface:     { pos: [12, 29, 67],    target: [-4.0, 2.5, 4.0],  minD: 3.0, maxD: 140 },
+    cislunar:    { pos: [0, 19, 70],       target: [0, 0, 0],         minD: 2.8, maxD: 280, fitHalfW: 37.5, fitHalfH: 18.5 },
+    starbase_la: { pos: [-16, 46, 102],    target: [-8, 0.5, -6],     minD: 5.0, maxD: 240 },
+    truescale:   { pos: [0, 52, 168],      target: [0, 0, 0],         minD: 2.0, maxD: 520, fitHalfW: 68.5, fitHalfH: 22.5 },
+    leo:         { pos: [10, 15.5, 31],    target: [-0.8, 0.9, 0.6],  minD: 5,   maxD: 120 },
+    eml1:        { pos: [-6.5, 8.2, 31.0], target: [0.0, 0.4, 0.6],   minD: 6,   maxD: 150 },
+    surface:     { pos: [12, 29, 67],      target: [-4.0, 2.5, 4.0],  minD: 3.0, maxD: 180 },
   };
 
+  const topBarEl = document.getElementById('top-bar');
+  const phaseCardEl = document.getElementById('phase-card');
+  const legendBarEl = document.getElementById('legend-bar');
+  const viewDockEl = document.getElementById('view-dock');
   const inspectorEl = document.getElementById('inspector');
+  const hudToggleBtn = document.getElementById('btn-hud-toggle');
+
+  let userEditedCamera = false;
+  let userToggledInspector = false;
+  let hudLayout = { topClear: 74, bottomClear: 72, rightReserve: 0, obstacles: [] };
+
+  function isElementVisible(el) {
+    if (!el || el.hidden || el.classList.contains('collapsed')) return false;
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1;
+  }
+
+  function updateHudLayout() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const rootStyle = document.documentElement.style;
+
+    // 1. Place phase card & inspector cleanly below measured top header (handles wrapped mobile/tablet bars)
+    let topClear = 74;
+    if (topBarEl) {
+      const tb = topBarEl.getBoundingClientRect();
+      if (tb.height > 0) {
+        topClear = Math.ceil(tb.bottom + 8);
+        rootStyle.setProperty('--hud-top', `${topClear}px`);
+      }
+    }
+
+    // 2. Stack legend cleanly above camera dock whenever their horizontal bounds would intersect
+    let dockTop = h - 68;
+    if (viewDockEl && isElementVisible(viewDockEl)) {
+      const dr = viewDockEl.getBoundingClientRect();
+      dockTop = dr.top;
+      if (legendBarEl && isElementVisible(legendBarEl)) {
+        const lr = legendBarEl.getBoundingClientRect();
+        const naturalRight = 16 + lr.width + 12;
+        if (naturalRight > dr.left) {
+          const stackBottom = Math.ceil(h - dr.top + 8);
+          rootStyle.setProperty('--legend-bottom', `${stackBottom}px`);
+        } else {
+          rootStyle.setProperty('--legend-bottom', '18px');
+        }
+      }
+    } else {
+      rootStyle.setProperty('--legend-bottom', '18px');
+    }
+
+    // 3. Cache obstacle rectangles for 3D label placement & camera framing
+    const obstacles = [];
+    if (phaseCardEl && isElementVisible(phaseCardEl)) {
+      const pr = phaseCardEl.getBoundingClientRect();
+      obstacles.push({ left: pr.left, top: pr.top, right: pr.right, bottom: pr.bottom });
+    }
+    if (legendBarEl && isElementVisible(legendBarEl)) {
+      const lr = legendBarEl.getBoundingClientRect();
+      obstacles.push({ left: lr.left, top: lr.top, right: lr.right, bottom: lr.bottom });
+    }
+    const rightReserve = getInspectorReservePx();
+    hudLayout = {
+      topClear: topClear + 4,
+      bottomClear: Math.max(66, Math.ceil(h - dockTop + 10)),
+      rightReserve,
+      obstacles,
+    };
+  }
+
+  function syncInspectorAccessibility() {
+    if (!inspectorEl) return;
+    const collapsed = inspectorEl.classList.contains('collapsed');
+    inspectorEl.inert = collapsed;
+    inspectorEl.setAttribute('aria-hidden', String(collapsed));
+    if (hudToggleBtn) hudToggleBtn.setAttribute('aria-expanded', String(!collapsed));
+    if (collapsed && inspectorEl.contains(document.activeElement) && hudToggleBtn) {
+      hudToggleBtn.focus();
+    }
+  }
+
+  function setInspectorCollapsed(collapsed, fromUser = true) {
+    if (!inspectorEl) return;
+    if (fromUser) userToggledInspector = true;
+    const changed = inspectorEl.classList.contains('collapsed') !== collapsed;
+    inspectorEl.classList.toggle('collapsed', collapsed);
+    syncInspectorAccessibility();
+    updateHudLayout();
+    applyCameraViewOffset();
+    if (changed && !userEditedCamera) {
+      setCamera(state.view, !fromUser);
+    }
+  }
 
   function getInspectorReservePx() {
     if (!inspectorEl || inspectorEl.classList.contains('collapsed')) return 0;
@@ -1507,19 +1611,35 @@ async function bootstrap() {
   }
 
   let camAnim = null;
-  controls.addEventListener('start', () => { camAnim = null; });
+  controls.addEventListener('start', () => {
+    camAnim = null;
+    userEditedCamera = true;
+  });
 
   function setCamera(presetKey, instant = false) {
     const pr = CAMERA_PRESETS[presetKey];
     controls.minDistance = pr.minD;
-    controls.maxDistance = pr.maxD;
     const reserve = getInspectorReservePx();
-    const availW = Math.max(360, window.innerWidth - reserve);
-    const effAspect = availW / Math.max(320, window.innerHeight);
-    const zoomOut = Math.max(1.0, Math.min(1.85, 1.48 / effAspect));
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const availW = Math.max(240, w - reserve);
+    const availH = Math.max(240, h - hudLayout.topClear - hudLayout.bottomClear);
+    const effAspect = availW / Math.max(240, h);
     const toTarget = new THREE.Vector3(...pr.target);
-    const baseOffset = new THREE.Vector3(...pr.pos).sub(toTarget).multiplyScalar(zoomOut);
-    const toPos = toTarget.clone().add(baseOffset);
+    const baseVec = new THREE.Vector3(...pr.pos).sub(toTarget);
+    const baseDist = baseVec.length();
+    let zoomOut = Math.max(1.0, Math.min(2.8, 1.48 / effAspect));
+    if (pr.fitHalfW && pr.fitHalfH) {
+      const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+      const tanH = tanV * (availW / Math.max(240, h));
+      const vertFrac = Math.max(0.42, availH / Math.max(240, h));
+      const reqDistW = (pr.fitHalfW / Math.max(0.11, tanH)) * 1.08;
+      const reqDistH = (pr.fitHalfH / Math.max(0.11, tanV * vertFrac)) * 1.12;
+      zoomOut = Math.max(1.0, Math.max(reqDistW, reqDistH) / baseDist);
+    }
+    controls.maxDistance = Math.max(pr.maxD, baseDist * zoomOut * 1.75);
+    const toPos = toTarget.clone().add(baseVec.multiplyScalar(zoomOut));
+    userEditedCamera = false;
     if (instant) {
       camera.position.copy(toPos);
       controls.target.copy(toTarget);
@@ -1664,6 +1784,12 @@ async function bootstrap() {
 
   // Projected 3D Callout Labels
   let activeLabelItems = [];
+  function invalidateLabelSizes() {
+    for (const entry of activeLabelItems) {
+      entry.lw = 0;
+      entry.lh = 0;
+    }
+  }
   function rebuildLabelDOM() {
     labelsLayer.innerHTML = '';
     activeLabelItems = [];
@@ -1678,16 +1804,29 @@ async function bootstrap() {
       el.style.borderLeftColor = item.color || '#38bdf8';
       el.innerHTML = `<div class="pin-title">${item.text}</div><div class="pin-sub">${item.sub}</div>`;
       if (item.clickView) {
+        el.setAttribute('role', 'button');
+        el.setAttribute('tabindex', '0');
         el.addEventListener('click', () => switchView(item.clickView));
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            switchView(item.clickView);
+          }
+        });
       } else {
         el.style.pointerEvents = 'none';
       }
       labelsLayer.appendChild(el);
-      activeLabelItems.push({ item, el });
+      activeLabelItems.push({ item, el, lw: 0, lh: 0 });
     });
   }
 
   const projVec = new THREE.Vector3();
+  function overlapsRect(sx, sy, lw, lh, r, pad = 8) {
+    const l = sx - lw * 0.5;
+    const t = sy - lh;
+    return l < r.right + pad && sx + lw * 0.5 > r.left - pad && t < r.bottom + pad && sy > r.top - pad;
+  }
   function updateLabels() {
     if (!state.showLabels) {
       labelsLayer.style.display = 'none';
@@ -1696,15 +1835,16 @@ async function bootstrap() {
     labelsLayer.style.display = 'block';
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const reserveRight = getInspectorReservePx();
     const minX = 12;
-    const maxX = Math.max(220, w - reserveRight - 10);
-    const minY = 92;
-    const maxY = h - 72;
+    const maxX = Math.max(220, w - hudLayout.rightReserve - 10);
+    const minY = hudLayout.topClear;
+    const maxY = Math.max(minY + 48, h - hudLayout.bottomClear);
+    const obstacles = hudLayout.obstacles;
 
     const mdNow = isMassDriverActive(state.phase, state.massDriver);
     const placed = [];
-    for (const { item, el } of activeLabelItems) {
+    for (const entry of activeLabelItems) {
+      const { item, el } = entry;
       const visible =
         (!item.phaseMin || state.phase >= item.phaseMin) &&
         (!item.phaseMax || state.phase <= item.phaseMax) &&
@@ -1720,29 +1860,58 @@ async function bootstrap() {
         continue;
       }
       el.style.display = 'block';
-      const lw = el.offsetWidth || 130;
-      const lh = el.offsetHeight || 34;
+      if (!entry.lw || !entry.lh) {
+        entry.lw = el.offsetWidth || 130;
+        entry.lh = el.offsetHeight || 34;
+      }
+      const lw = entry.lw;
+      const lh = entry.lh;
       let sx = (projVec.x * 0.5 + 0.5) * w;
       let sy = (-projVec.y * 0.5 + 0.5) * h;
       if (sx < -60 || sx > w + 60 || sy < 20 || sy > h + 20) {
         el.style.display = 'none';
         continue;
       }
-      sx = Math.max(minX + lw * 0.5, Math.min(maxX - lw * 0.5, sx));
-      sy = Math.max(minY + lh, Math.min(maxY, sy));
+      const clampX = (x) => Math.max(minX + lw * 0.5, Math.min(maxX - lw * 0.5, x));
+      const clampY = (y) => Math.max(minY + lh, Math.min(maxY, y));
+      sx = clampX(sx);
+      sy = clampY(sy);
+
+      // Push labels clear of visible HUD cards (phase card, legend bar)
+      for (let pass = 0; pass < 2; pass++) {
+        for (const ob of obstacles) {
+          if (!overlapsRect(sx, sy, lw, lh, ob, 6)) continue;
+          const candidates = [];
+          const belowY = ob.bottom + lh + 10;
+          if (belowY <= maxY) candidates.push({ x: sx, y: belowY, cost: Math.abs(belowY - sy) });
+          const rightX = ob.right + lw * 0.5 + 10;
+          if (rightX <= maxX - lw * 0.5) candidates.push({ x: rightX, y: sy, cost: Math.abs(rightX - sx) });
+          const aboveY = ob.top - 10;
+          if (aboveY >= minY + lh) candidates.push({ x: sx, y: aboveY, cost: Math.abs(aboveY - sy) });
+          const leftX = ob.left - lw * 0.5 - 10;
+          if (leftX >= minX + lw * 0.5) candidates.push({ x: leftX, y: sy, cost: Math.abs(leftX - sx) });
+          if (candidates.length > 0) {
+            candidates.sort((a, b) => a.cost - b.cost);
+            sx = clampX(candidates[0].x);
+            sy = clampY(candidates[0].y);
+          }
+        }
+      }
 
       for (let iter = 0; iter < 5; iter++) {
         let collided = false;
         for (const p of placed) {
           if (Math.abs(sx - p.sx) < (lw + p.lw) * 0.5 + 6 && Math.abs(sy - p.sy) < Math.max(lh, p.lh) + 6) {
-            sy = p.sy - lh - 8;
-            if (sy < minY + lh) sy = p.sy + p.lh + 8;
+            const upY = p.sy - lh - 8;
+            const dnY = p.sy + p.lh + 8;
+            const upBlocked = upY < minY + lh || obstacles.some((ob) => overlapsRect(sx, upY, lw, lh, ob, 6));
+            sy = (!upBlocked || dnY > maxY) ? clampY(upY) : clampY(dnY);
             collided = true;
           }
         }
         if (!collided) break;
       }
-      sy = Math.max(minY + lh, Math.min(maxY, sy));
+      sy = clampY(sy);
       placed.push({ sx, sy, lw, lh });
       el.style.left = `${sx}px`;
       el.style.top = `${sy}px`;
@@ -1774,10 +1943,58 @@ async function bootstrap() {
       .map((h) => `<li class="${h.color}">${h.text}</li>`)
       .join('');
 
+    // Keyboard- & touch-accessible Active Routes list on Cislunar / True Distance views
+    const routesSection = document.getElementById('routes-section');
+    const routesListEl = document.getElementById('routes-list');
+    if (routesSection && routesListEl) {
+      const showRouteList = state.activeStage === 'cislunar';
+      routesSection.hidden = !showRouteList;
+      if (showRouteList) {
+        const rKeys = getActiveRouteKeys(state.phase, mdActive, state.view === 'truescale');
+        routesListEl.innerHTML = '';
+        rKeys.forEach((rk) => {
+          const info = getRouteInfo(rk, state.phase, mdActive);
+          if (!info) return;
+          const cad = getRouteCadence(rk, state.phase, mdActive);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'route-item';
+          btn.dataset.routeKey = rk;
+          btn.setAttribute('aria-pressed', String(pinnedRouteKey === rk));
+          if (pinnedRouteKey === rk) btn.classList.add('active');
+          const cadShort = cad ? cad.label.split(' ')[0] : 'Orbit';
+          btn.innerHTML =
+            `<span class="route-item-left"><span class="route-dot" style="background:${info.color}"></span>` +
+            `<span class="route-name">${info.title}</span></span>` +
+            `<span class="route-cad">${cadShort}</span>`;
+          btn.addEventListener('click', () => {
+            if (pinnedRouteKey === rk) {
+              hideRouteTooltip();
+              return;
+            }
+            pinnedRouteKey = rk;
+            stages.cislunar.userData.setHoveredRoute(rk);
+            const rect = btn.getBoundingClientRect();
+            const anchorX = Math.max(16, (inspectorEl ? inspectorEl.getBoundingClientRect().left : rect.left) - 310);
+            const anchorY = Math.max(hudLayout.topClear, Math.min(window.innerHeight - 180, rect.top - 10));
+            showRouteTooltip(rk, anchorX, anchorY);
+            syncRouteListActiveState();
+          });
+          routesListEl.appendChild(btn);
+        });
+      }
+    }
+
+    const legendScaleNote = document.getElementById('legend-scale-note');
+    if (legendScaleNote) legendScaleNote.hidden = state.view !== 'truescale';
+
     const eml1Avail = state.phase >= 3;
     document.querySelectorAll('.dock-btn').forEach((b) => {
       const vid = b.dataset.view;
-      b.classList.toggle('active', vid === state.view);
+      const isCur = vid === state.view;
+      b.classList.toggle('active', isCur);
+      if (isCur) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
       if (vid === 'eml1') {
         b.disabled = !eml1Avail;
         b.classList.toggle('disabled', !eml1Avail);
@@ -1799,7 +2016,11 @@ async function bootstrap() {
         b.innerHTML = '<kbd>6</kbd>True Distance';
       }
     });
-    document.querySelectorAll('.phase-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.phase) === state.phase));
+    document.querySelectorAll('.phase-btn').forEach((b) => {
+      const active = Number(b.dataset.phase) === state.phase;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
 
     const mdBtn = document.getElementById('btn-mass-driver');
     const mdStateEl = document.getElementById('md-state');
@@ -1829,16 +2050,31 @@ async function bootstrap() {
 
     const cutBtn = document.getElementById('tog-cutaway');
     const noSurfTanks = state.view === 'surface' && state.phase === 1;
+    const cutOn = state.cutaway && !noSurfTanks;
     cutBtn.disabled = noSurfTanks;
     cutBtn.classList.toggle('disabled', noSurfTanks);
-    cutBtn.classList.toggle('active', state.cutaway && !noSurfTanks);
+    cutBtn.classList.toggle('active', cutOn);
+    cutBtn.setAttribute('aria-pressed', String(cutOn));
     cutBtn.title = noSurfTanks ? 'Surface depot tanks activate in Phase 2' : 'Shortcut: C';
-    document.getElementById('tog-flows').classList.toggle('active', state.showFlows);
-    document.getElementById('tog-labels').classList.toggle('active', state.showLabels);
-    document.getElementById('tog-raan').classList.toggle('active', state.showDualRaan);
-    document.getElementById('tog-gravity').classList.toggle('active', state.showGravity);
-    document.getElementById('tog-bloom').classList.toggle('active', state.useBloom && !!composer);
-    document.getElementById('btn-play').textContent = state.playing ? '❚❚ Pause' : '▶ Play';
+
+    const setTog = (id, on) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.toggle('active', on);
+      el.setAttribute('aria-pressed', String(on));
+    };
+    setTog('tog-flows', state.showFlows);
+    setTog('tog-labels', state.showLabels);
+    setTog('tog-raan', state.showDualRaan);
+    setTog('tog-gravity', state.showGravity);
+    setTog('tog-bloom', state.useBloom && !!composer);
+
+    const playBtn = document.getElementById('btn-play');
+    playBtn.textContent = state.playing ? '❚❚ Pause' : '▶ Play';
+    playBtn.setAttribute('aria-pressed', String(!state.playing));
+
+    syncInspectorAccessibility();
+    updateHudLayout();
   }
 
   document.querySelectorAll('.dock-btn').forEach((btn) =>
@@ -1906,14 +2142,25 @@ async function bootstrap() {
   });
 
   document.getElementById('btn-hud-toggle').addEventListener('click', () => {
-    inspectorEl.classList.toggle('collapsed');
-    applyCameraViewOffset();
-    setCamera(state.view, false);
+    setInspectorCollapsed(!inspectorEl.classList.contains('collapsed'), true);
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     const k = e.key.toLowerCase();
+    if (k === 'escape') {
+      if (pinnedRouteKey || activeTooltipKey) hideRouteTooltip();
+      return;
+    }
+    if (k === ' ') {
+      if (e.target && e.target.closest && e.target.closest('button, a, [role="button"]')) return;
+      e.preventDefault();
+      state.playing = !state.playing;
+      updateHUD();
+      return;
+    }
     if (k === '1') switchView('cislunar');
     else if (k === '2') switchView('starbase_la');
     else if (k === '3') switchView('leo');
@@ -1930,8 +2177,7 @@ async function bootstrap() {
     else if (k === 'g') { state.showGravity = !state.showGravity; syncAll(); updateHUD(); }
     else if (k === 'b') { state.useBloom = !state.useBloom; updateHUD(); }
     else if (k === 'l') { state.showLabels = !state.showLabels; updateHUD(); }
-    else if (k === 'h') { inspectorEl.classList.toggle('collapsed'); applyCameraViewOffset(); setCamera(state.view, false); }
-    else if (k === ' ') { e.preventDefault(); state.playing = !state.playing; updateHUD(); }
+    else if (k === 'h') { setInspectorCollapsed(!inspectorEl.classList.contains('collapsed'), true); }
   });
 
   // Helper to check full ancestor visibility before matching a raycast hit
@@ -1945,6 +2191,16 @@ async function bootstrap() {
   }
 
   let activeTooltipKey = null;
+  let pinnedRouteKey = null;
+
+  function syncRouteListActiveState() {
+    document.querySelectorAll('#routes-list .route-item').forEach((btn) => {
+      const on = btn.dataset.routeKey === pinnedRouteKey;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+  }
+
   function showRouteTooltip(key, clientX, clientY) {
     const mdActive = isMassDriverActive(state.phase, state.massDriver);
     const info = getRouteInfo(key, state.phase, mdActive);
@@ -1970,34 +2226,59 @@ async function bootstrap() {
     let x = clientX + 16;
     let y = clientY + 16;
     if (x + tw > rightLimit) x = Math.max(pad, clientX - tw - 16);
-    if (y + th > window.innerHeight - 68) y = Math.max(68, clientY - th - 16);
+    if (y + th > window.innerHeight - hudLayout.bottomClear) {
+      y = Math.max(hudLayout.topClear, clientY - th - 16);
+    }
     routeTooltip.style.left = `${x}px`;
     routeTooltip.style.top = `${y}px`;
   }
 
   function hideRouteTooltip() {
     activeTooltipKey = null;
+    pinnedRouteKey = null;
     routeTooltip.classList.remove('visible');
     routeTooltip.setAttribute('aria-hidden', 'true');
     stages.cislunar.userData.setHoveredRoute(null);
+    syncRouteListActiveState();
   }
 
-  // 3D Click picking + Route / Spacecraft hover tooltips on Cislunar overview
+  // 3D Click/Tap picking + Route / Spacecraft hover tooltips on Cislunar overview
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let downXY = [0, 0];
   let isDragging = false;
 
+  function pickRouteAtClientXY(clientX, clientY) {
+    pointer.x = (clientX / window.innerWidth) * 2 - 1;
+    pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+
+    const shipHits = raycaster.intersectObjects(stages.cislunar.userData.fleetShips, true)
+      .filter((h) => h.object.userData.routeKey && isEffectivelyVisible(h.object));
+    if (shipHits.length > 0) return shipHits[0].object.userData.routeKey;
+
+    const routeHits = raycaster.intersectObjects(stages.cislunar.userData.getHoverTargets(), false)
+      .filter((h) => h.object.userData.routeKey && isEffectivelyVisible(h.object));
+    if (routeHits.length > 0) return routeHits[0].object.userData.routeKey;
+    return null;
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
     downXY = [e.clientX, e.clientY];
     isDragging = true;
-    hideRouteTooltip();
+    if (e.pointerType === 'mouse') hideRouteTooltip();
   });
   canvas.addEventListener('pointerleave', () => {
     isDragging = false;
-    hideRouteTooltip();
+    if (!pinnedRouteKey) hideRouteTooltip();
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') {
+      if (isDragging && Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 8) {
+        hideRouteTooltip();
+      }
+      return;
+    }
     if (state.activeStage !== 'cislunar' || isDragging) {
       if (isDragging) canvas.style.cursor = 'grabbing';
       else canvas.style.cursor = 'grab';
@@ -2012,25 +2293,14 @@ async function bootstrap() {
       .filter((h) => isEffectivelyVisible(h.object));
     if (nodeHits.length > 0) {
       canvas.style.cursor = 'pointer';
-      hideRouteTooltip();
+      if (!pinnedRouteKey) hideRouteTooltip();
       return;
     }
 
-    // Check moving spacecraft first, then invisible wide trajectory hit-tubes
-    const shipHits = raycaster.intersectObjects(stages.cislunar.userData.fleetShips, true)
-      .filter((h) => h.object.userData.routeKey && isEffectivelyVisible(h.object));
-    if (shipHits.length > 0) {
-      const rk = shipHits[0].object.userData.routeKey;
-      canvas.style.cursor = 'help';
-      stages.cislunar.userData.setHoveredRoute(rk);
-      showRouteTooltip(rk, e.clientX, e.clientY);
-      return;
-    }
-
-    const routeHits = raycaster.intersectObjects(stages.cislunar.userData.getHoverTargets(), false)
-      .filter((h) => h.object.userData.routeKey && isEffectivelyVisible(h.object));
-    if (routeHits.length > 0) {
-      const rk = routeHits[0].object.userData.routeKey;
+    const rk = pickRouteAtClientXY(e.clientX, e.clientY);
+    if (rk) {
+      pinnedRouteKey = null;
+      syncRouteListActiveState();
       canvas.style.cursor = 'help';
       stages.cislunar.userData.setHoveredRoute(rk);
       showRouteTooltip(rk, e.clientX, e.clientY);
@@ -2038,12 +2308,12 @@ async function bootstrap() {
     }
 
     canvas.style.cursor = 'grab';
-    hideRouteTooltip();
+    if (!pinnedRouteKey) hideRouteTooltip();
   });
   canvas.addEventListener('pointerup', (e) => {
     isDragging = false;
     if (state.activeStage !== 'cislunar') return;
-    if (Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 5) return;
+    if (Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 8) return;
     pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
     pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
@@ -2052,6 +2322,21 @@ async function bootstrap() {
     if (hits.length > 0 && hits[0].object.userData.clickView) {
       hideRouteTooltip();
       switchView(hits[0].object.userData.clickView);
+      return;
+    }
+
+    const rk = pickRouteAtClientXY(e.clientX, e.clientY);
+    if (rk) {
+      if (pinnedRouteKey === rk) {
+        hideRouteTooltip();
+      } else {
+        pinnedRouteKey = rk;
+        stages.cislunar.userData.setHoveredRoute(rk);
+        showRouteTooltip(rk, e.clientX, e.clientY);
+        syncRouteListActiveState();
+      }
+    } else if (pinnedRouteKey) {
+      hideRouteTooltip();
     }
   });
 
@@ -2063,18 +2348,29 @@ async function bootstrap() {
       composer.setSize(w, h);
       if (bloomPass) bloomPass.resolution.set(w, h);
     }
+    if (!userToggledInspector && inspectorEl) {
+      inspectorEl.classList.toggle('collapsed', w < 900);
+      syncInspectorAccessibility();
+    }
+    invalidateLabelSizes();
+    updateHudLayout();
     applyCameraViewOffset();
+    if (!userEditedCamera) {
+      setCamera(state.view, true);
+    }
   });
 
   // Auto-collapse right inspector drawer on narrow phones/tablets so the 3D scene opens unobstructed
   if (inspectorEl && window.innerWidth < 900) {
     inspectorEl.classList.add('collapsed');
   }
+  syncInspectorAccessibility();
 
   // Start rendering
   syncAll();
   updateHUD();
   rebuildLabelDOM();
+  updateHudLayout();
   applyCameraViewOffset();
   setCamera('cislunar', true);
 
@@ -2106,7 +2402,8 @@ async function bootstrap() {
     else if (state.activeStage === 'eml1') stages.eml1.userData.update(dt, simTime);
     else if (state.activeStage === 'surface') stages.surface.userData.update(dt, simTime);
 
-    if (state.useBloom && composer) {
+    if (composer) {
+      if (bloomPass) bloomPass.enabled = state.useBloom;
       composer.render();
     } else {
       renderer.render(scene, camera);
@@ -2123,12 +2420,7 @@ async function bootstrap() {
 
 bootstrap().catch((err) => {
   console.error('3D visualization startup failed:', err);
-  const loader = document.getElementById('loader');
-  if (loader && !loader.classList.contains('done')) {
-    const sub = loader.querySelector('.loader-sub');
-    if (sub) {
-      sub.style.color = '#fca5a5';
-      sub.textContent = `Startup error: ${err?.message || err} — try a hard reload (Ctrl+Shift+R).`;
-    }
+  if (typeof window.__showBootError === 'function') {
+    window.__showBootError('Visualization initialization failed', err?.message || String(err));
   }
 });

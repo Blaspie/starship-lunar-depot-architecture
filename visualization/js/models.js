@@ -7,7 +7,7 @@ import {
   createPlasmaMaterial,
   createMethanePlumeMaterial,
   createGlowTexture,
-} from './shaders.js?v=10';
+} from './shaders.js?v=11';
 
 export function createMaterialLibrary(tex) {
   return {

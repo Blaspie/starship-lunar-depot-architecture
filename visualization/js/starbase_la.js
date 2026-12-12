@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createMethanePlumeMaterial } from './shaders.js?v=10';
+import { createMethanePlumeMaterial } from './shaders.js?v=11';
 
 // Deterministic PRNG for procedural Vermilion Parish marsh, bayou & cloud layouts
 function mulberry32(seed) {
@@ -293,6 +293,8 @@ function createGulfSkyDome(sunDir) {
         col += vec3(0.95, 0.88, 0.72) * pow(mu, 8.0) * 0.22;
         col += vec3(1.00, 0.96, 0.86) * pow(mu, 140.0) * 0.72;
         gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
     side: THREE.BackSide,
