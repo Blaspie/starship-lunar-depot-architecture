@@ -25,7 +25,7 @@ export const PHASES = {
     short: 'Phase 2',
     title: 'Phase 2 — Lunar ISRU Oxygen',
     summary:
-      'Dual V4 LEO depots (~6,000 t total) and the regolith-shielded Lunar South Pole depot activate alongside local lunar LOX production (process open). Ships fly direct LEO → South Pole (~1,644–1,785 t propellant) and immediately retire temporary elliptical staging.',
+      'Dual V4 LEO depots (~5,250 t / ~7,220 m³ combined: Depot A ~3,000 t methalox + Depot B ~2,250 t methane-heavy) and the regolith-shielded Lunar South Pole depot activate alongside local lunar LOX production (process open). Ships fly direct LEO → South Pole (~1,644–1,785 t propellant) and immediately retire temporary elliptical staging.',
     metrics: [
       { label: 'Active Nodes', value: '2 (LEO + Pole)' },
       { label: 'Surface Leverage', value: '~4.5× (78%)' },
@@ -386,16 +386,16 @@ export const VIEWS = {
     key: '3',
     badge: 'NODE 1 · 350–420 KM CIRCULAR · STARSHIP V4',
     title: 'Dual V4 Stretched LEO Depots',
-    subtitle: '2× ~3,000 t Combined (~6,000 t) · ~70 m × 9 m · Reusable Launch',
+    subtitle: '~5,250 t Combined (~7,220 m³) · Depot A ~3,000 t · Depot B ~2,250 t',
     description:
-      'Two stripped, stretched two-stage Starship V4 depots (~70 m tall, 9 m diameter, no heat shield or aero flaps, 6 Raptor Vacuum engines each) launched on 100% reusable Super Heavy boosters. Converts the forward payload bay into extra boiling-point tankage (~3,000 t each) with heavy Whipple armor and zero-boil-off cooling.',
+      'Two identical stripped, stretched two-stage Starship V4 hulls (~70 m × 9 m, ~3,610 m³ usable liquid volume each, no heat shield or aero flaps, 6 Raptor Vacuum engines) launched on 100% reusable Super Heavy boosters. Depot A stores ~3,000 t of 3.55:1 methalox (57% LOX / 43% CH₄ vol); Depot B shifts its bulkhead to 28% LOX / 72% CH₄ (~2,250 t) to match the 1.02:1 draw of LEO → EML1 methane tankers.',
     marsNote: 'Note: Mars missions start directly from the LEO depot (Depot A).',
     specs: [
-      { k: 'Combined Capacity', v: '~6,000 t (2× ~3,000 t)' },
-      { k: 'Hull Dimensions', v: '~70 m tall × 9 m dia. (V4)' },
+      { k: 'Usable Volume', v: '~7,220 m³ (2× ~3,610 m³)' },
+      { k: 'Depot A (3.55:1)', v: '~3,000 t (2,340 t LOX / 660 t CH₄)' },
+      { k: 'Depot B (1.05:1)', v: '~2,250 t (1,150 t LOX / 1,100 t CH₄)' },
+      { k: 'Combined LEO Mass', v: '~5,250 t (3,490 t LOX / 1,760 t CH₄)' },
       { k: 'Engines (each)', v: '6 Raptor Vacuum (0 sea-level)' },
-      { k: 'Common Bulkhead', v: 'Vacuum-Jacketed Double Dome' },
-      { k: 'V4 Tanker Lift', v: '~200 t reusable to LEO' },
       { k: 'Cooling Power (each)', v: '~32 kW · ~320 m² solar' },
     ],
     highlights: [
@@ -559,12 +559,12 @@ export function getViewForPhase(viewId, phase, massDriver = false) {
         ...base,
         badge: 'NODE 1 · PHASE 1 · 350–420 KM · STARSHIP V4',
         title: 'Initial V4 Stretched LEO Depot',
-        subtitle: '1× ~3,000 t (Depot A) · ~70 m × 9 m · Reusable Launch',
+        subtitle: '1× ~3,000 t (~3,610 m³ · Depot A) · ~70 m × 9 m · Reusable Launch',
         description:
-          'Single stripped, stretched two-stage Starship V4 depot (~70 m × 9 m, no heat shield or aero flaps, 6 Raptor Vacuum engines) aggregating Earth-launched methalox to support NASA Artemis campaigns and temporary final tanking orbit top-offs before Depot B launches in Phase 2.',
+          'Single stripped, stretched two-stage Starship V4 depot (~70 m × 9 m, ~3,610 m³ usable tankage, no heat shield or aero flaps, 6 Raptor Vacuum engines) aggregating ~3,000 t of 3.55:1 methalox (2,340 t LOX / 660 t methane) to support NASA Artemis campaigns and temporary final tanking orbit top-offs before methane-heavy Depot B launches in Phase 2.',
         specs: [
-          { k: 'Active Capacity', v: '~3,000 t (1× V4 Depot A)' },
-          { k: 'Hull Dimensions', v: '~70 m tall × 9 m dia.' },
+          { k: 'Active Capacity', v: '~3,000 t (~3,610 m³ · Depot A)' },
+          { k: 'Propellant Split', v: '2,340 t LOX / 660 t CH₄ (3.55:1)' },
           { k: 'Engines', v: '6 Raptor Vacuum (0 sea-level)' },
           { k: 'Common Bulkhead', v: 'Vacuum-Jacketed Double Dome' },
           { k: 'V4 Tanker Lift', v: '~200 t reusable (9 engines)' },
@@ -572,7 +572,7 @@ export function getViewForPhase(viewId, phase, massDriver = false) {
         ],
         highlights: [
           { color: 'violet', text: 'Tanker docks parallel side-by-side (SpaceX concept) to transfer combined methalox into Depot A.' },
-          { color: 'cyan', text: 'Depot B (methane-heavy, +3,000 t) joins in Phase 2 once surface ISRU begins.' },
+          { color: 'cyan', text: 'Depot B (methane-heavy, ~2,250 t across ~3,610 m³) joins in Phase 2 once surface ISRU begins.' },
           { color: 'amber', text: 'Enable "Tank Cutaway" (C) to inspect anti-slosh baffles and the vacuum-jacketed double common bulkhead.' },
         ],
       };
@@ -592,16 +592,16 @@ export function getViewForPhase(viewId, phase, massDriver = false) {
       return {
         ...base,
         badge: 'NODE 1 · PHASE 4 · HEAVY CARGO MARSHALING HUB',
-        subtitle: '2× ~3,000 t Depots + 1,200 t Open-Spine Freight Tug Berth',
+        subtitle: '~5,250 t Dual LEO Depots + 1,200 t Open-Spine Freight Tug Berth',
         description:
-          'Same dual 3,000 t stretched V4 depots—no new orbital tankage required—augmented with an open cargo-marshaling frame beside Depot A. Six stripped LEO-only cargo lifters deposit 200 t modular pallets onto the tile-less, all-propulsive Open-Spine Heavy Freight Tug, which loads 2,095 t of methalox (70% of Depot A) before departing for EML1.',
+          'Same ~7,220 m³ dual stretched V4 LEO depots (~3,000 t Depot A + ~2,250 t methane-heavy Depot B)—no new orbital tankage required—augmented with an open cargo-marshaling frame beside Depot A. Six stripped LEO-only cargo lifters deposit 200 t modular pallets onto the tile-less, all-propulsive Open-Spine Heavy Freight Tug, which loads 2,095 t of methalox (70% of Depot A) before departing for EML1.',
         specs: [
-          { k: 'Combined Capacity', v: '~6,000 t (no tank growth)' },
+          { k: 'Combined Capacity', v: '~5,250 t (2× ~3,610 m³)' },
           { k: 'Freight Tug Draw', v: '2,095 t / batch (70% Depot A)' },
+          { k: 'Depot B (Methane)', v: '~2,250 t (1,150 t LOX / 1,100 t CH₄)' },
           { k: 'Batched Cargo', v: '1,200 t (6 × 200 t pallets)' },
           { k: 'Tug Variant', v: 'All-propulsive · 145 t dry' },
           { k: 'LEO Departure TWR', v: '0.50 (2–3 perigee kicks)' },
-          { k: 'Cooling Power (each)', v: '~32 kW · ~320 m² solar' },
         ],
         highlights: [
           { color: 'emerald', text: 'Side-mated to Depot A: the tile-less Open-Spine Heavy Freight Tug carrying six consolidated 200 t cargo pallet modules with zero fairing volume limit.' },
@@ -789,32 +789,32 @@ export const ROUTE_CADENCE = {
   p1_pole_earth_ret:    { 1: { rate: 1.00, label: '1.0× (baseline)' } },
   direct_mode_a:        { 2: { rate: 1.00, label: '1.0× (baseline)' } },
   cargo_return:         { 2: { rate: 1.00, label: '1.0× (baseline)' } },
-  p2_ch4_direct:        { 2: { rate: 0.17, label: '0.17× (1 per 6 cargo)' } },
+  p2_ch4_direct:        { 2: { rate: 1 / 6, label: '0.17× (1 per 6 cargo)' } },
   cargo_leo_eml1: {
-    '3_off': { rate: 1.00, label: '1.0× (200 t ship)' },
-    '3_on':  { rate: 1.00, label: '1.0× (200 t ship)' },
-    '4_off': { rate: 0.17, label: '0.17× (1 tug per 6 cargo = 1,200 t)' },
-    '4_on':  { rate: 0.17, label: '0.17× (1 tug per 6 cargo = 1,200 t)' },
+    '3_off': { rate: 1.00,  label: '1.0× (200 t ship)' },
+    '3_on':  { rate: 1.00,  label: '1.0× (200 t ship)' },
+    '4_off': { rate: 1 / 6, label: '0.17× (1 tug per 6 cargo = 1,200 t)' },
+    '4_on':  { rate: 1 / 6, label: '0.17× (1 tug per 6 cargo = 1,200 t)' },
   },
   cargo_eml1_pole: {
-    '3_off': { rate: 1.00, label: '1.0× (200 t shuttle)' },
-    '3_on':  { rate: 1.00, label: '1.0× (200 t shuttle)' },
-    '4_off': { rate: 0.33, label: '0.33× (2 × 600 t sorties / batch)' },
-    '4_on':  { rate: 0.33, label: '0.33× (2 × 600 t sorties / batch)' },
+    '3_off': { rate: 1.00,  label: '1.0× (200 t shuttle)' },
+    '3_on':  { rate: 1.00,  label: '1.0× (200 t shuttle)' },
+    '4_off': { rate: 2 / 6, label: '0.33× (2 × 600 t sorties / batch)' },
+    '4_on':  { rate: 2 / 6, label: '0.33× (2 × 600 t sorties / batch)' },
   },
   cargo_pole_eml1_ret: {
-    '3_off': { rate: 1.00, label: '1.0× (empty shuttle)' },
-    '3_on':  { rate: 1.00, label: '1.0× (empty shuttle)' },
-    '4_off': { rate: 0.33, label: '0.33× (2 empty sorties / batch)' },
-    '4_on':  { rate: 0.33, label: '0.33× (2 empty sorties / batch)' },
+    '3_off': { rate: 1.00,  label: '1.0× (empty shuttle)' },
+    '3_on':  { rate: 1.00,  label: '1.0× (empty shuttle)' },
+    '4_off': { rate: 2 / 6, label: '0.33× (2 empty sorties / batch)' },
+    '4_on':  { rate: 2 / 6, label: '0.33× (2 empty sorties / batch)' },
   },
   cargo_eml1_earth_ret: {
     '3_off': { rate: 1.00, label: '1.0× (Earth entry return)' },
     '3_on':  { rate: 1.00, label: '1.0× (Earth entry return)' },
   },
   cargo_eml1_leo_ret: {
-    '4_off': { rate: 0.17, label: '0.17× (1 tug return / 1,200 t)' },
-    '4_on':  { rate: 0.17, label: '0.17× (1 tug return / 1,200 t)' },
+    '4_off': { rate: 1 / 6, label: '0.17× (1 tug return / 1,200 t)' },
+    '4_on':  { rate: 1 / 6, label: '0.17× (1 tug return / 1,200 t)' },
   },
   ch4_direct: {
     '3_off': { rate: 0.29, label: '0.29× (1 per 3.4 cargo)' },

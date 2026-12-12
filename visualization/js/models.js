@@ -7,7 +7,7 @@ import {
   createPlasmaMaterial,
   createMethanePlumeMaterial,
   createGlowTexture,
-} from './shaders.js?v=9';
+} from './shaders.js?v=10';
 
 export function createMaterialLibrary(tex) {
   return {
@@ -1158,16 +1158,16 @@ export function createSaddlebagLander(mats, {
   return g;
 }
 
-// Proposed Starship V4–Derived Stretched Two-Stage Depot Hull (~70 m × 9 m, ~3,000 t normal-boiling-point capacity!)
+// Proposed Starship V4–Derived Stretched Two-Stage Depot Hull (~70 m × 9 m, ~3,610 m³ usable normal-boiling-point volume!)
+//   - 57.5 m cylindrical barrel + two 2.6 m ellipsoidal domes (8.90 m ID) minus 1.2 m double bulkhead & 3% ullage
+//   - Standard 3.55:1 (Depot A / EML1): 56.8% LOX / 43.2% CH4 vol (~2,340 t LOX + ~660 t CH4 = ~3,000 t)
+//   - Methane-heavy 1.05:1 (LEO Depot B): 28% LOX / 72% CH4 vol (~1,150 t LOX + ~1,100 t CH4 = ~2,250 t)
 //   - Zero heat shield, zero aero flaps, 6 Raptor Vacuum engines (no sea-level engines)
-//   - Stand-off Whipple micrometeoroid armor with visible mounting struts
-//   - Live internal Tank Cutaway ('C'): anti-slosh ring baffles, twin manifolds, pressurization COPVs,
-//     vacuum-jacketed double common bulkhead w/ radial aerogel stand-off spacers preventing 90.7 K methane freezing!
 export function createStretchedDepotHull(mats, { variant = 'methalox', spinSettled = false, loxFill = 0.82, ch4Fill = 0.84 } = {}) {
   const g = new THREE.Group();
   const r = 0.95;
-  const tankH = 12.2; // stretched ~61 m tankage barrel inside ~70 m V4 hull!
-  const loxFrac = variant === 'lch4' ? 0.36 : 0.57; // Depot B expanded liquid methane volume!
+  const tankH = 12.2; // 57.5 m straight barrel + domes scaled inside ~70 m V4 hull (~3,610 m³ usable)
+  const loxFrac = variant === 'lch4' ? 0.28 : 0.57; // Depot B 28% LOX / 72% CH4 vol matched to EML1 methane tanker draw!
   const bulkheadY = tankH * loxFrac;
 
   // Exterior opaque 304L steel shell (switches to translucent cutaway glass on toggle)
@@ -1572,7 +1572,7 @@ function createMiniV4DepotHull(mats, { variant = 'methalox', withZBO = false, hu
   const halfH = tankH * 0.5;
   const isFto = variant === 'fto';
   const isLch4 = variant === 'lch4';
-  const loxFrac = isLch4 ? 0.36 : 0.57;
+  const loxFrac = isLch4 ? 0.28 : 0.57;
   const bulkheadY = -halfH + tankH * loxFrac;
 
   // Main stretched 304L stainless steel barrel
@@ -1937,8 +1937,8 @@ export function createHeroLEOStage(tex, mats, sunDir) {
   depotA.position.set(-5.8, 3.0, -5.0);
   stage.add(depotA);
 
-  // Depot B — V4 Stretched Methane-Rich Staging (~3,000 t normal boiling point, ~70 m × 9 m, unobstructed foreground lane)
-  const depotB = createStretchedDepotHull(mats, { variant: 'lch4', loxFill: 0.72, ch4Fill: 0.9 });
+  // Depot B — V4 Stretched Methane-Heavy Staging (~2,250 t across ~3,610 m³: 28% LOX / 72% CH4 vol, ~70 m × 9 m)
+  const depotB = createStretchedDepotHull(mats, { variant: 'lch4', loxFill: 0.78, ch4Fill: 0.9 });
   attachZBOHardware(depotB, mats, 4.9, 'v_neg_z');
   attachSideQDPads(depotB, mats, 0.95, 12.2, 1);
   depotB.rotation.z = -Math.PI / 2;
@@ -2039,8 +2039,8 @@ export function createHeroLEOStage(tex, mats, sunDir) {
     { pos: new THREE.Vector3(-4.2, 5.9, -5.0), text: 'V4 Depot A · Methalox (~3,000 t)', sub: '2,095 t tug draw (70%) + Mars', color: '#38bdf8', phaseMin: 4 },
     { pos: new THREE.Vector3(7.6, 6.4, -1.8), text: '1,200 t Open-Spine Freight Tug', sub: '6× 200 t pallets · Tile-less · Marshaling rack', color: '#22c55e', phaseMin: 4 },
     { pos: new THREE.Vector3(1.6, -0.3, -1.6), text: 'V4 Earth Tanker (Side-Mated)', sub: 'Parallel refueling · ~200 t lift · 9 engines', color: '#c084fc', phaseMax: 1 },
-    { pos: new THREE.Vector3(-2.6, 2.5, 3.0), text: 'V4 Depot B · Methane-Heavy (~3,000 t)', sub: 'Stages direct South Pole methane', color: '#f59e0b', phaseMin: 2, phaseMax: 2 },
-    { pos: new THREE.Vector3(-2.6, 2.5, 3.0), text: 'V4 Depot B · Methane-Heavy (~3,000 t)', sub: 'Stages bulk methane for EML1', color: '#f59e0b', phaseMin: 3 },
+    { pos: new THREE.Vector3(-2.6, 2.5, 3.0), text: 'V4 Depot B · Methane-Heavy (~2,250 t)', sub: '28% LOX / 72% CH₄ vol · Direct South Pole methane', color: '#f59e0b', phaseMin: 2, phaseMax: 2 },
+    { pos: new THREE.Vector3(-2.6, 2.5, 3.0), text: 'V4 Depot B · Methane-Heavy (~2,250 t)', sub: '1,150 t LOX / 1,100 t CH₄ · Stages EML1 tankers', color: '#f59e0b', phaseMin: 3 },
     { pos: new THREE.Vector3(1.8, -2.7, 6.5), text: 'V4 Methane Tanker (Side-Mated)', sub: 'Parallel side-by-side transfer active', color: '#e2e8f0', phaseMin: 2 },
     { pos: new THREE.Vector3(-0.2, 0.4, -5.0), text: 'Double Common Bulkhead', sub: 'Vacuum-jacketed · 90.2 K / 111 K · No freeze', color: '#e0f2fe', cutawayOnly: true },
   ];

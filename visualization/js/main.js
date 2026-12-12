@@ -4,7 +4,7 @@ import { EffectComposer } from '../vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/postprocessing/OutputPass.js';
-import { VIEWS, getPhaseInfo, getRouteInfo, getViewForPhase, getRouteCadence, isMassDriverActive } from './data.js?v=9';
+import { VIEWS, getPhaseInfo, getRouteInfo, getViewForPhase, getRouteCadence, isMassDriverActive } from './data.js?v=10';
 import {
   loadPlanetTextures,
   createStainlessTextures,
@@ -15,7 +15,7 @@ import {
   createLandingPadTexture,
   createRegolithTexture,
   createMLITexture,
-} from './textures.js?v=9';
+} from './textures.js?v=10';
 import {
   createEarthMaterial,
   createCloudMaterial,
@@ -23,7 +23,7 @@ import {
   createAtmosphereMaterial,
   createFlowArcMaterial,
   createGravityPotentialMaterial,
-} from './shaders.js?v=9';
+} from './shaders.js?v=10';
 import {
   createMaterialLibrary,
   createStarshipVehicle,
@@ -35,8 +35,8 @@ import {
   createHeroLEOStage,
   createHeroEML1Stage,
   createHeroSurfaceStage,
-} from './models.js?v=9';
-import { createHeroStarbaseLAStage } from './starbase_la.js?v=9';
+} from './models.js?v=10';
+import { createHeroStarbaseLAStage } from './starbase_la.js?v=10';
 
 // =========================================================================
 // INITIALIZATION & RENDERER
@@ -1111,7 +1111,7 @@ function buildCislunarStage(tex, mats) {
     const leoLabelY = isTrueScale ? 5.2 : -eR * 1.32;
     const labels = [
       { pos: new THREE.Vector3(leoNodePt.x - (isTrueScale ? 0 : 1.0), leoLabelY, leoNodePt.z), text: 'LEO Depot', sub: '~3,000 t V4 · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo', phaseMax: 1 },
-      { pos: new THREE.Vector3(leoNodePt.x + (isTrueScale ? 0 : 0.4), leoLabelY, leoNodePt.z), text: 'Dual LEO Depots', sub: '2× 3,000 t V4 · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo', phaseMin: 2 },
+      { pos: new THREE.Vector3(leoNodePt.x + (isTrueScale ? 0 : 0.4), leoLabelY, leoNodePt.z), text: 'Dual LEO Depots', sub: '~5,250 t V4 (~7,220 m³) · 350–420 km · Click to inspect', color: '#38bdf8', clickView: 'leo', phaseMin: 2 },
       { pos: new THREE.Vector3(ftoNodePt.x, ftoNodePt.y + (isTrueScale ? 5.8 : 4.2), ftoNodePt.z), text: 'Temp. Final Tanking Orbit', sub: '~281 × 34,500 km · Phase 1 only', color: '#c084fc', phaseMax: 1 },
       { pos: new THREE.Vector3(eml1X - (isTrueScale ? 2.4 : 2.8), yLeOut + (isTrueScale ? 3.2 : 2.1), 0), text: 'EML1 Methalox Depot', sub: '~58,000 km lunar alt. · Click to inspect', color: '#38bdf8', clickView: 'eml1', phaseMin: 3 },
       { pos: new THREE.Vector3(mX + mR * (isTrueScale ? 5.4 : 2.15), mR * (isTrueScale ? 5.8 : 2.75), 0), text: 'Powered Lunar Flyby', sub: '~150–200 km perilune Oberth · −0.30 km/s', color: '#f59e0b', phaseMin: 3 },
@@ -1241,6 +1241,7 @@ function buildCislunarStage(tex, mats) {
     fleetShips,
     setHoveredRoute,
     rebuildGeometry,
+    getIsTrueScale: () => !!geomState.isTrueScale,
     resetRouteClock: () => { routeClock = 0; },
     getLabels: () => geomState.labels || [],
     syncVisibility: (st) => {
@@ -1388,7 +1389,8 @@ function buildCislunarStage(tex, mats) {
       updatePool(routePools.mars_direct,          geomState.curveMarsDep,          routeClock, t);
 
       if (isMassDriverActive(st.phase, st.massDriver) && st.showFlows) {
-        const mdSpeed = st.phase >= 4 ? 0.56 : 0.72;
+        const mdCad = getRouteCadence('mass_driver', st.phase, true);
+        const mdSpeed = mdCad ? mdCad.rate / (mdStream.length * T_CYCLE) : 0;
         mdStream.forEach((m) => {
           const u = wrap01(m.userData.off + routeClock * mdSpeed);
           geomState.curveMD.getPointAt(u, m.position);
@@ -1540,19 +1542,44 @@ async function bootstrap() {
     return !!VIEWS[viewId];
   }
 
+  let viewSwapTimer = null;
+  let veilClearTimer = null;
+  let transitionSeq = 0;
+
+  function cancelPendingViewTransition() {
+    transitionSeq += 1;
+    if (viewSwapTimer !== null) {
+      clearTimeout(viewSwapTimer);
+      viewSwapTimer = null;
+    }
+    if (veilClearTimer !== null) {
+      clearTimeout(veilClearTimer);
+      veilClearTimer = null;
+    }
+    veil.classList.remove('active');
+  }
+
   function switchView(viewId) {
     if (!isViewAvailable(viewId)) return;
     const def = VIEWS[viewId];
     if (!def) return;
+    cancelPendingViewTransition();
+    const seq = ++transitionSeq;
     const prevStage = state.activeStage;
-    const prevTrue = state.view === 'truescale';
     const nextTrue = viewId === 'truescale';
+    const scaleNeedsRebuild =
+      def.stage === 'cislunar' && nextTrue !== stages.cislunar.userData.getIsTrueScale();
+    const stageChanged = prevStage !== def.stage;
+    const needsVeil = stageChanged || scaleNeedsRebuild;
     state.view = viewId;
 
     const applyStage = () => {
+      if (seq !== transitionSeq || state.view !== viewId || !isViewAvailable(viewId, state.phase)) {
+        return;
+      }
       Object.entries(stages).forEach(([k, g]) => (g.visible = k === def.stage));
       state.activeStage = def.stage;
-      if (def.stage === 'cislunar' && prevTrue !== nextTrue) {
+      if (def.stage === 'cislunar' && nextTrue !== stages.cislunar.userData.getIsTrueScale()) {
         stages.cislunar.userData.rebuildGeometry(nextTrue);
       }
       const isLA = def.stage === 'starbase_la';
@@ -1601,21 +1628,25 @@ async function bootstrap() {
       }
       hideRouteTooltip();
       syncAll();
-      setCamera(viewId, prevStage !== def.stage || prevTrue !== nextTrue);
+      setCamera(viewId, needsVeil);
+      rebuildLabelDOM();
+      updateHUD();
     };
 
-    if (prevStage !== def.stage || prevTrue !== nextTrue) {
+    if (needsVeil) {
       veil.classList.add('active');
-      setTimeout(() => {
+      viewSwapTimer = setTimeout(() => {
+        viewSwapTimer = null;
+        if (seq !== transitionSeq) return;
         applyStage();
-        rebuildLabelDOM();
-        setTimeout(() => veil.classList.remove('active'), 40);
+        veilClearTimer = setTimeout(() => {
+          veilClearTimer = null;
+          if (seq === transitionSeq) veil.classList.remove('active');
+        }, 40);
       }, 180);
     } else {
       applyStage();
-      rebuildLabelDOM();
     }
-    updateHUD();
   }
 
   function syncAll() {
@@ -1815,12 +1846,22 @@ async function bootstrap() {
   );
   document.querySelectorAll('.phase-btn').forEach((btn) =>
     btn.addEventListener('click', () => {
+      cancelPendingViewTransition();
       state.phase = Number(btn.dataset.phase);
       stages.cislunar.userData.resetRouteClock();
       hideRouteTooltip();
-      // If user drops to Phase 1 or 2 while viewing EML1 (not yet built), return cleanly to Cislunar Overview
+      // If user drops to Phase 1 or 2 while viewing (or transitioning to) EML1, return cleanly to Cislunar Overview
       if (!isViewAvailable(state.view, state.phase)) {
         switchView('cislunar');
+        return;
+      }
+      // If a pending transition to another valid stage was cancelled, synchronize the visible stage immediately
+      const expectedDef = VIEWS[state.view];
+      const staleScale =
+        expectedDef && expectedDef.stage === 'cislunar' &&
+        (state.view === 'truescale') !== stages.cislunar.userData.getIsTrueScale();
+      if (expectedDef && (state.activeStage !== expectedDef.stage || staleScale)) {
+        switchView(state.view);
         return;
       }
       syncAll();
