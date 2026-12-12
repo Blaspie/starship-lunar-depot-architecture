@@ -7,7 +7,7 @@ import {
   createPlasmaMaterial,
   createMethanePlumeMaterial,
   createGlowTexture,
-} from './shaders.js?v=11';
+} from './shaders.js?v=12';
 
 export function createMaterialLibrary(tex) {
   return {
@@ -2069,7 +2069,7 @@ export function createHeroLEOStage(tex, mats, sunDir) {
     },
     update: (dt, t) => {
       earth.rotation.x += dt * 0.008;
-      clouds.rotation.x += dt * 0.0105;
+      clouds.rotation.copy(earth.rotation);
       const pulse = 0.45 + 0.45 * Math.sin(t * 5.0);
       mateB.glowMat.opacity = pulse;
       mateA.glowMat.opacity = pulse;

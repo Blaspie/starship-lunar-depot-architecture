@@ -4,7 +4,7 @@ import { EffectComposer } from '../vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/postprocessing/OutputPass.js';
-import { VIEWS, getPhaseInfo, getRouteInfo, getActiveRouteKeys, getViewForPhase, getRouteCadence, isMassDriverActive } from './data.js?v=11';
+import { VIEWS, getPhaseInfo, getRouteInfo, getActiveRouteKeys, getViewForPhase, getRouteCadence, isMassDriverActive } from './data.js?v=12';
 import {
   loadPlanetTextures,
   createStainlessTextures,
@@ -15,7 +15,7 @@ import {
   createLandingPadTexture,
   createRegolithTexture,
   createMLITexture,
-} from './textures.js?v=11';
+} from './textures.js?v=12';
 import {
   createEarthMaterial,
   createCloudMaterial,
@@ -23,7 +23,7 @@ import {
   createAtmosphereMaterial,
   createFlowArcMaterial,
   createGravityPotentialMaterial,
-} from './shaders.js?v=11';
+} from './shaders.js?v=12';
 import {
   createMaterialLibrary,
   createStarshipVehicle,
@@ -35,8 +35,8 @@ import {
   createHeroLEOStage,
   createHeroEML1Stage,
   createHeroSurfaceStage,
-} from './models.js?v=11';
-import { createHeroStarbaseLAStage } from './starbase_la.js?v=11';
+} from './models.js?v=12';
+import { createHeroStarbaseLAStage } from './starbase_la.js?v=12';
 
 // =========================================================================
 // INITIALIZATION & RENDERER
@@ -1367,7 +1367,8 @@ function buildCislunarStage(tex, mats) {
       routeClock += dt;
       earthMesh.rotation.y += dt * 0.065;
       earthClouds.rotation.y += dt * 0.082;
-      earthMat.uniforms.uCloudOffset.value = wrap01((earthClouds.rotation.y - earthMesh.rotation.y) / (Math.PI * 2));
+      // Map Earth UV into the rotating cloud sphere's local frame (u_cloud = u_earth + (rotE - rotC) / 2pi)
+      earthMat.uniforms.uCloudOffset.value = wrap01((earthMesh.rotation.y - earthClouds.rotation.y) / (Math.PI * 2));
 
       // Gentle station shimmer on the LEO & Temp. Orbit markers (EML1 paired depot stays three-axis stabilized / non-rotating)
       leoRingHalo.rotation.z -= dt * 0.45;

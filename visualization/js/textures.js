@@ -152,11 +152,11 @@ export function createEarthTextures() {
 
       const isPolarIce = absLat > 73 + (detail - 0.5) * 10 || (lat < -65 && baseMask > 0.3);
 
-      let r, g, b, rough;
+      let r, g, b, specVal;
       let city = 0;
 
       if (elev > 0.48 || isPolarIce) {
-        rough = 225;
+        specVal = 18; // low = matte land / polar ice (matches NASA specular map convention)
         if (isPolarIce) {
           const ice = 222 + (fine - 0.5) * 20;
           r = ice - 4;
@@ -211,7 +211,7 @@ export function createEarthTextures() {
         r = 7 + s2 * 22 + fine * 4;
         g = 24 + s2 * 64 + fine * 6;
         b = 58 + s2 * 76 + fine * 8;
-        rough = 32;
+        specVal = 235; // high = specular ocean water mask (matches uSpecMap shader convention)
       }
 
       dd[idx] = Math.max(0, Math.min(255, r));
@@ -225,18 +225,18 @@ export function createEarthTextures() {
       nd[idx + 2] = Math.floor(cv * 0.55);
       nd[idx + 3] = 255;
 
-      rd[idx] = rd[idx + 1] = rd[idx + 2] = rough;
+      rd[idx] = rd[idx + 1] = rd[idx + 2] = specVal;
       rd[idx + 3] = 255;
 
-      // Swirling planetary cloud bands
+      // Swirling planetary cloud bands (grayscale coverage in RGB channels, matching earth_clouds_2k.jpg)
       const swirl = fbmWrap(u + Math.sin(v * Math.PI * 4) * 0.035, v, 6, 4, 909);
       const streak = fbmWrap(u * 1.0, v * 1.4, 12, 3, 513);
       const cVal = swirl * 0.68 + streak * 0.32;
-      const cAlpha = Math.max(0, Math.min(1, (cVal - 0.51) * 3.2)) * 235;
-      cd[idx] = 242;
-      cd[idx + 1] = 246;
-      cd[idx + 2] = 252;
-      cd[idx + 3] = cAlpha;
+      const cGray = Math.round(Math.max(0, Math.min(1, (cVal - 0.51) * 3.2)) * 245);
+      cd[idx] = cGray;
+      cd[idx + 1] = cGray;
+      cd[idx + 2] = cGray;
+      cd[idx + 3] = 255;
     }
   }
 
@@ -247,17 +247,18 @@ export function createEarthTextures() {
 
   const dayTex = new THREE.CanvasTexture(dayCanvas);
   const nightTex = new THREE.CanvasTexture(nightCanvas);
-  const roughTex = new THREE.CanvasTexture(roughCanvas);
+  const specTex = new THREE.CanvasTexture(roughCanvas);
   const cloudTex = new THREE.CanvasTexture(cloudCanvas);
   dayTex.colorSpace = THREE.SRGBColorSpace;
   nightTex.colorSpace = THREE.SRGBColorSpace;
-  cloudTex.colorSpace = THREE.SRGBColorSpace;
-  [dayTex, nightTex, roughTex, cloudTex].forEach((t) => {
+  specTex.colorSpace = THREE.NoColorSpace;
+  cloudTex.colorSpace = THREE.NoColorSpace;
+  [dayTex, nightTex, specTex, cloudTex].forEach((t) => {
     t.wrapS = THREE.RepeatWrapping;
     t.anisotropy = 4;
   });
 
-  return { dayTex, nightTex, roughTex, cloudTex };
+  return { dayTex, nightTex, specTex, cloudTex };
 }
 
 export function createMoonTextures() {
@@ -381,6 +382,7 @@ export function createMoonTextures() {
   const diffTex = new THREE.CanvasTexture(diffC);
   const bumpTex = new THREE.CanvasTexture(bumpC);
   diffTex.colorSpace = THREE.SRGBColorSpace;
+  bumpTex.colorSpace = THREE.NoColorSpace;
   diffTex.wrapS = bumpTex.wrapS = THREE.RepeatWrapping;
   diffTex.anisotropy = bumpTex.anisotropy = 4;
   return { diffTex, bumpTex };
@@ -884,8 +886,9 @@ export async function loadPlanetTextures(maxAniso = 8) {
     nctx.fillStyle = 'rgb(128,128,255)';
     nctx.fillRect(0, 0, 4, 4);
     const flatN = new THREE.CanvasTexture(nc);
+    flatN.colorSpace = THREE.NoColorSpace;
     return {
-      earth: { dayTex: e.dayTex, normalTex: flatN, specTex: e.roughTex, nightTex: e.nightTex, cloudTex: e.cloudTex },
+      earth: { dayTex: e.dayTex, normalTex: flatN, specTex: e.specTex, nightTex: e.nightTex, cloudTex: e.cloudTex },
       moon: m,
       hiRes: false,
     };

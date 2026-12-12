@@ -89,12 +89,13 @@ export function createEarthMaterial(dayTex, nightTex, specTex, normalTex, cloudT
         float glint = (pow(ndh, 68.0) * 0.72 + pow(ndh, 14.0) * 0.14) * ocean * smoothstep(0.0, 0.25, ndlGeom) * cloudShadow;
 
         // Rayleigh atmospheric scattering rising toward the sunlit limb
-        float fresnel = pow(1.0 - max(dot(Ngeom, V), 0.0), 3.1);
+        float fresnel = pow(clamp(1.0 - max(dot(Ngeom, V), 0.0), 0.0, 1.0), 3.1);
         float sunVis = smoothstep(-0.22, 0.38, ndlGeom);
         vec3 atmoTint = vec3(0.24, 0.56, 1.0) * fresnel * (0.14 + 0.78 * sunVis);
 
         // Subtle warm sunset glow across the terminator
-        float term = exp(-pow((ndlGeom + 0.025) * 9.0, 2.0));
+        float termArg = (ndlGeom + 0.025) * 9.0;
+        float term = exp(-(termArg * termArg));
         vec3 termTint = vec3(0.75, 0.34, 0.14) * term * 0.19;
 
         // Real 2K NASA Black Marble city lights on the night hemisphere
@@ -153,12 +154,13 @@ export function createCloudMaterial(cloudTex, sunDir, opacity = 0.82) {
 
         float lit = smoothstep(-0.14, 0.28, ndl);
         float diff = 0.03 + 1.12 * max(ndl, 0.0);
-        float term = exp(-pow((ndl + 0.01) * 9.5, 2.0));
+        float termArg = (ndl + 0.01) * 9.5;
+        float term = exp(-(termArg * termArg));
         vec3 cloudCol = mix(vec3(0.06, 0.09, 0.14), vec3(0.95, 0.97, 1.0) * diff, lit);
         cloudCol += vec3(0.85, 0.42, 0.22) * term * 0.22;
 
         // Soft Rayleigh blue fade near limb
-        float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+        float rim = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 3.0);
         cloudCol = mix(cloudCol, vec3(0.42, 0.68, 1.0), rim * 0.35 * lit);
 
         // Hide dark-side clouds partially so city lights glow sharply
@@ -250,11 +252,12 @@ export function createMoonMaterial(colorTex, bumpTex, sunDir, { earthshine = 0.0
         // Smooth self-shadowing cutoff right past the geometric terminator
         float termMask = smoothstep(-0.04, 0.09, mu0Geom);
         // Enhance crater-rim micro-contrast near the raking terminator
-        float grazingBoost = 1.0 + 0.35 * exp(-pow((mu0Geom - 0.14) * 5.0, 2.0));
+        float grazeArg = (mu0Geom - 0.14) * 5.0;
+        float grazingBoost = 1.0 + 0.35 * exp(-(grazeArg * grazeArg));
 
         vec3 albedo = texture2D(uColorMap, vUv).rgb;
         // Slight cool-neutral contrast tuning to bring out lunar maria & bright ray craters
-        albedo = pow(albedo, vec3(1.06));
+        albedo = pow(max(albedo, vec3(0.0)), vec3(1.06));
 
         vec3 sunlit = albedo * shade * termMask * grazingBoost * 1.18;
         vec3 darkSide = albedo * vec3(0.76, 0.86, 1.0) * uEarthshine * (0.45 + 0.55 * max(dot(N, normalize(-L + vec3(0.0, 0.2, 0.3))), 0.0));
@@ -330,7 +333,7 @@ export function createFlowArcMaterial(colorHex, baseAlpha = 0.46) {
       uniform float uHover;
       varying vec2 vUv;
       void main() {
-        float edgeFade = smoothstep(0.0, 0.035, vUv.x) * smoothstep(1.0, 0.965, vUv.x);
+        float edgeFade = smoothstep(0.0, 0.035, vUv.x) * (1.0 - smoothstep(0.965, 1.0, vUv.x));
         vec3 col = mix(uColor * 0.88, uColor * 1.32 + vec3(0.08), uHover);
         float alpha = clamp(uBaseAlpha, 0.0, 0.98) * edgeFade;
         gl_FragColor = vec4(col, alpha);
